@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { AnalysisResult, JobStatus, Segment } from './api'
 import { ApiError, deleteJob, getEvidence, getResult, getStatus, uploadVideo } from './api'
 import { EvidencePanel } from './EvidencePanel'
+import { ParticleField } from './ParticleField'
 import { LEVEL_INFO, STAGES, fmtTime } from './levels'
 import { Timeline } from './Timeline'
 
@@ -34,6 +35,7 @@ export default function App() {
   const [selected, setSelected] = useState<Segment | null>(null)
   const [time, setTime] = useState(0)
   const [drag, setDrag] = useState(false)
+  const [revealed, setRevealed] = useState(false)
   const videoRef = useRef<HTMLVideoElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
 
@@ -189,71 +191,70 @@ export default function App() {
       </header>
 
       {(phase.kind === 'idle' || phase.kind === 'failed') && (
-        <main className="landing">
+        <main className={`landing ${revealed ? 'revealed' : ''}`}>
+          <div className="depth" aria-hidden>
+            <div className="floor" />
+            <div className="fog" />
+          </div>
+          <ParticleField onReveal={() => setRevealed(true)} />
+          <div className="vignette" aria-hidden />
           <section className="hero">
-            <p className="eyebrow">Video forensics · 1초 단위</p>
-            <h1>
-              영상 속 <em>AI로 만든 구간</em>을
-              <br />
-              시간축 위에서 찾아냅니다
-            </h1>
+            <h1 className="hero-title">AI-Tracker</h1>
             <p className="hero-sub">
-              실제 촬영과 AI 생성 장면이 섞인 영상을 올리면, 1초마다 의심 점수를 매기고 그 판단에 기여한 프레임과 영역을 보여 줍니다.
+              영상 속 <em>AI로 만든 구간</em>을 추적합니다.
             </p>
-            <ul className="features">
-              <li>
-                <b>01</b>
-                <span>
-                  <strong>구간별 점수</strong>
-                  1초마다 0~100점, 80점 이상은 빨간색
-                </span>
-              </li>
-              <li>
-                <b>02</b>
-                <span>
-                  <strong>클릭하면 근거</strong>
-                  점수를 올린 프레임과 영역을 측정해 표시
-                </span>
-              </li>
-              <li>
-                <b>03</b>
-                <span>
-                  <strong>압축에도 강하게</strong>
-                  여러 압축 강도로 학습한 모델
-                </span>
-              </li>
-            </ul>
           </section>
-          <section
-            className={`drop ${drag ? 'drag' : ''}`}
-            onDragOver={(e) => {
-              e.preventDefault()
-              setDrag(true)
-            }}
-            onDragLeave={() => setDrag(false)}
-            onDrop={(e) => {
-              e.preventDefault()
-              setDrag(false)
-              onFiles(e.dataTransfer.files)
-            }}
-          >
-            {phase.kind === 'failed' && (
-              <div className="error-box" role="alert">
-                <strong>분석하지 못했습니다{phase.name ? ` — ${phase.name}` : ''}</strong>
-                <p>{phase.message}</p>
+          <section className="dash-wrap">
+            <div
+              className={`dash ${drag ? 'drag' : ''}`}
+              role="button"
+              tabIndex={0}
+              aria-label="영상 업로드"
+              onClick={() => inputRef.current?.click()}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault()
+                  inputRef.current?.click()
+                }
+              }}
+              onDragOver={(e) => {
+                e.preventDefault()
+                setDrag(true)
+              }}
+              onDragLeave={() => setDrag(false)}
+              onDrop={(e) => {
+                e.preventDefault()
+                setDrag(false)
+                onFiles(e.dataTransfer.files)
+              }}
+            >
+              <div className="dash-bar" aria-hidden>
+                <i />
+                <i />
+                <i />
+                <span>AI-Tracker · 분석 대시보드</span>
               </div>
-            )}
-            <div className="drop-icon" aria-hidden>
-              <svg width="44" height="44" viewBox="0 0 44 44">
-                <rect x="4" y="9" width="36" height="26" rx="5" fill="none" stroke="currentColor" strokeWidth="2" />
-                <path d="M18 17l9 5-9 5z" fill="currentColor" />
-              </svg>
+              <div className="dash-body">
+                {phase.kind === 'failed' && (
+                  <div className="error-box" role="alert">
+                    <strong>분석하지 못했습니다{phase.name ? ` — ${phase.name}` : ''}</strong>
+                    <p>{phase.message}</p>
+                  </div>
+                )}
+                <div className="dash-plus" aria-hidden>
+                  <span />
+                  <span />
+                </div>
+                <p className="dash-title">{phase.kind === 'failed' ? '영상을 다시 업로드해주세요.' : '영상을 업로드해주세요.'}</p>
+                <p className="dash-hint">클릭하거나 파일을 끌어다 놓으세요</p>
+                <p className="dash-spec">MP4 · MOV · WEBM &nbsp;·&nbsp; 100MB 이하 &nbsp;·&nbsp; 2초~2분</p>
+              </div>
+              <div className="dash-ghost" aria-hidden>
+                {Array.from({ length: 24 }, (_, i) => (
+                  <i key={i} style={{ animationDelay: `${(i % 8) * 0.18}s` }} />
+                ))}
+              </div>
             </div>
-            <p className="drop-title">영상을 여기에 끌어다 놓으세요</p>
-            <p className="muted">MP4 · MOV · WEBM &nbsp;·&nbsp; 100MB 이하 &nbsp;·&nbsp; 2초~2분</p>
-            <button className="btn primary" onClick={() => inputRef.current?.click()}>
-              {phase.kind === 'failed' ? '다시 업로드' : '파일 선택'}
-            </button>
           </section>
         </main>
       )}

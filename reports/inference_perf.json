@@ -1,0 +1,11 @@
+{
+ "video_id": "test_mix_00936",
+ "duration_s": 61.5,
+ "first_run_s": 11.8,
+ "warm_run_s": 3.3,
+ "peak_vram_mb": 427,
+ "segments": 62,
+ "evidence_ready": 21,
+ "model": "B3p_seed0",
+ "gpu": "NVIDIA GeForce RTX 5060 Ti"
+}

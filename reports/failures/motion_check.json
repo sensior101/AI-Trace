@@ -1,0 +1,47 @@
+{
+ "n_real_test_sources": 27,
+ "threshold": 0.4599999999999999,
+ "spearman_motion_vs_mean_score": 0.184981684981685,
+ "spearman_saturation_vs_mean_score": -0.2503052503052503,
+ "spearman_sharpness_vs_mean_score": 0.2081807081807082,
+ "fpr_low_motion_half": 0.029935275080906147,
+ "fpr_high_motion_half": 0.0893169877408056,
+ "top5_false_positive_sources": [
+  {
+   "id": "real_k400_-LHB2aRRP5Q_000000_000010",
+   "motion": 24.9,
+   "mean_score": 57.9,
+   "fpr": 0.8,
+   "genre": "animal"
+  },
+  {
+   "id": "real_k400_-sw4w8ht36s_000386_000396",
+   "motion": 24.9,
+   "mean_score": 37.0,
+   "fpr": 0.44,
+   "genre": "object"
+  },
+  {
+   "id": "real_k400_0yFhVek_5VY_000009_000019",
+   "motion": 14.2,
+   "mean_score": 26.6,
+   "fpr": 0.36,
+   "genre": "animal"
+  },
+  {
+   "id": "real_k400_0lkvs1QUcjI_000064_000074",
+   "motion": 22.9,
+   "mean_score": 14.1,
+   "fpr": 0.12,
+   "genre": "other"
+  },
+  {
+   "id": "real_k400_-Tn37FK9K5M_000167_000177",
+   "motion": 0.9,
+   "mean_score": 10.8,
+   "fpr": 0.0,
+   "genre": "people"
+  }
+ ],
+ "real_motion_median_all_sources": 12.79
+}

@@ -30,6 +30,9 @@ CONFIGS = {
     "B0": {"lr": 1e-3, "wd": 1e-4, "epochs": 30, "patience": 5, "batch": 512, "crfs": [18]},
     "B1": {"lr": 3e-4, "wd": 0.01, "epochs": 40, "patience": 6, "batch": 256, "crfs": [18]},
     "B3p": {"lr": 3e-4, "wd": 0.01, "epochs": 40, "patience": 6, "batch": 256, "crfs": list(CRFS)},
+    # 정규화 강화판 (models.build가 hidden 128·dropout 0.3·입력 dropout 0.2로 만든다)
+    "B1r": {"lr": 3e-4, "wd": 0.05, "epochs": 40, "patience": 8, "batch": 256, "crfs": [18], "frame_drop": 0.25},
+    "B3r": {"lr": 3e-4, "wd": 0.05, "epochs": 40, "patience": 8, "batch": 256, "crfs": list(CRFS), "frame_drop": 0.25},
 }
 
 
@@ -125,6 +128,11 @@ def train_one(name: str, seed: int, train_sets: list[SplitData], val: SplitData,
             x = torch.stack(xs)[c, idx].float() if len(xs) > 1 else xs[0][idx].float()
             m = torch.stack(masks)[c, idx] if len(xs) > 1 else masks[0][idx]
             s = torch.stack(in_segs)[c, idx] if len(xs) > 1 else in_segs[0][idx]
+            if cfg.get("frame_drop"):
+                # 프레임 무작위 가림: 유효 프레임의 일부를 빼되, 구간 안 프레임이 하나는 남게 한다
+                drop = (torch.rand(m.shape, generator=gen).to(dev) < cfg["frame_drop"]) & m
+                m2 = m & ~drop
+                m = torch.where((m2 & s).any(1, keepdim=True), m2, m)
             if model.kind == "frame":
                 fy = frame_y[idx]
                 use = m & (fy >= 0)

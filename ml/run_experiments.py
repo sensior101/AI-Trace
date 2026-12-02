@@ -29,9 +29,10 @@ from ml.train import predict_logits
 CKPT_DIR = DATA / "checkpoints"
 OUT = REPO / "reports"
 FIG = OUT / "figures"
-MODELS = ["B0", "B1", "B3p"]
+MODELS = ["B0", "B1", "B3p", "B1r", "B3r"]  # 체크포인트가 없는 모델은 건너뛴다
 TEST_CRFS = [18, 23, 28, 35]
-NAMES = {"B0": "B0 프레임 선형", "B1": "B1 시간 모델", "B3p": "B3′ 시간 모델+압축 증강"}
+NAMES = {"B0": "B0 프레임 선형", "B1": "B1 시간 모델", "B3p": "B3′ 시간 모델+압축 증강",
+         "B1r": "B1r 시간 모델(정규화 강화)", "B3r": "B3r 정규화 강화+압축 증강"}
 
 
 def load_ckpt(name: str, seed: int):
@@ -267,7 +268,7 @@ def figures(R: dict):
     plt.rcParams["axes.unicode_minus"] = False
     FIG.mkdir(parents=True, exist_ok=True)
     fig, ax = plt.subplots(figsize=(6, 3.6), dpi=150)
-    for m, col in zip(MODELS, ["#888888", "#2f6fda", "#d9413f"]):
+    for m, col in zip(MODELS, ["#888888", "#2f6fda", "#d9413f", "#2f9e5f", "#9b59b6"]):
         if m not in R["agg"]:
             continue
         mu = [R["agg"][m][str(c)]["val_thr"]["segment_f1"]["mean"] for c in TEST_CRFS]

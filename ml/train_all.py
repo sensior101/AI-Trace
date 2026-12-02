@@ -16,6 +16,8 @@ STEPS = [
     ("B0", ["-m", "ml.train", "--model", "B0", "--seeds", "0", "1", "2"]),
     ("B1", ["-m", "ml.train", "--model", "B1", "--seeds", "0", "1", "2"]),
     ("B3p", ["-m", "ml.train", "--model", "B3p", "--seeds", "0", "1", "2"]),
+    ("B1r", ["-m", "ml.train", "--model", "B1r", "--seeds", "0", "1", "2"]),
+    ("B3r", ["-m", "ml.train", "--model", "B3r", "--seeds", "0", "1", "2"]),
     ("experiments", ["-m", "ml.run_experiments"]),
 ]
 
@@ -26,7 +28,7 @@ def main():
     args = ap.parse_args()
     names = [s for s, _ in STEPS]
     for name, cmd in STEPS[names.index(args.start):]:
-        if name == "B3p":
+        if name in ("B3p", "B3r"):
             _wait_for_cache()
         t0 = time.time()
         print(f"[train_all] ▶ {name} 시작 {time.strftime('%H:%M:%S')}", flush=True)

@@ -3,6 +3,8 @@
 B0  FrameLinear      : 프레임마다 선형 점수 → 구간 안 프레임 확률 평균 (프레임 독립 기준선)
 B1  TemporalTransformer : 2초 창(8프레임) → Transformer 2층 → 구간 안 토큰 평균 → logit
 B3′ = B1 + 학습 중 CRF 무작위 선택(압축 증강). 구조는 B1과 같다.
+B1r / B3r = B1 / B3′의 정규화 강화판(hidden 128, dropout 0.3, 입력 dropout 0.2 + 학습 중 프레임 25% 무작위 가림).
+  B1이 학습 손실은 거의 0인데 검증 F1이 정체하는(원본 약 250개에 과적합) 문제에 대한 대응. 검증 세트로만 판단한다.
 """
 from __future__ import annotations
 
@@ -37,8 +39,10 @@ class FrameLinear(nn.Module):
 class TemporalTransformer(nn.Module):
     kind = "window"
 
-    def __init__(self, dim: int = FEAT_DIM, hidden: int = 256, layers: int = 2, heads: int = 4, dropout: float = 0.1):
+    def __init__(self, dim: int = FEAT_DIM, hidden: int = 256, layers: int = 2, heads: int = 4, dropout: float = 0.1,
+                 in_dropout: float = 0.0):
         super().__init__()
+        self.in_drop = nn.Dropout(in_dropout)  # 파라미터가 없어 기존 체크포인트 키(inp.0, inp.1)와 호환된다
         self.inp = nn.Sequential(nn.LayerNorm(dim), nn.Linear(dim, hidden))
         self.pos = nn.Parameter(torch.zeros(1, WIN, hidden))
         nn.init.trunc_normal_(self.pos, std=0.02)
@@ -51,7 +55,7 @@ class TemporalTransformer(nn.Module):
         empty = ~mask.any(1)
         safe_mask = mask.clone()
         safe_mask[empty, 0] = True  # 전부 가려지면 attention이 nan이 되므로 하나만 열어 둔다
-        h = self.encoder(self.inp(x) + self.pos, src_key_padding_mask=~safe_mask)
+        h = self.encoder(self.inp(self.in_drop(x)) + self.pos, src_key_padding_mask=~safe_mask)
         use = in_seg & mask
         use = torch.where(use.any(1, keepdim=True), use, safe_mask)
         pooled = (h * use.unsqueeze(-1)).sum(1) / use.sum(1, keepdim=True).clamp(min=1)
@@ -60,4 +64,8 @@ class TemporalTransformer(nn.Module):
 
 
 def build(name: str) -> nn.Module:
-    return FrameLinear() if name == "B0" else TemporalTransformer()
+    if name == "B0":
+        return FrameLinear()
+    if name in ("B1r", "B3r"):
+        return TemporalTransformer(hidden=128, dropout=0.3, in_dropout=0.2)
+    return TemporalTransformer()

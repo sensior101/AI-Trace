@@ -1,0 +1,118 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Source (sources.jsonl 한 줄)",
+  "type": "object",
+  "required": [
+    "source_id",
+    "label",
+    "split",
+    "path",
+    "duration_s",
+    "origin",
+    "license",
+    "generator_id",
+    "genre",
+    "native_fps",
+    "native_size"
+  ],
+  "properties": {
+    "source_id": {
+      "type": "string",
+      "pattern": "^(real|ai)_[A-Za-z0-9_-]+$"
+    },
+    "label": {
+      "enum": [
+        0,
+        1
+      ]
+    },
+    "split": {
+      "enum": [
+        "train",
+        "val",
+        "test"
+      ]
+    },
+    "path": {
+      "type": "string",
+      "description": "AITRACE_DATA 기준 상대경로"
+    },
+    "duration_s": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "origin": {
+      "type": "string",
+      "description": "데이터셋/사이트 이름"
+    },
+    "origin_url": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "license": {
+      "type": "string"
+    },
+    "generator_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "AI면 생성 모델 이름, 실제면 null"
+    },
+    "genre": {
+      "type": "string",
+      "description": "landscape|people|city|animal|object|other 등"
+    },
+    "native_fps": {
+      "type": "number",
+      "minimum": 8,
+      "description": "정규화 전 원본 fps. 8 미만 원본은 제외(프레임 복제가 지름길이 됨)"
+    },
+    "native_size": {
+      "type": "array",
+      "items": {
+        "type": "integer"
+      },
+      "minItems": 2,
+      "maxItems": 2,
+      "description": "정규화 전 [width,height]"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "label": {
+            "const": 0
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "generator_id": {
+            "type": "null"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "label": {
+            "const": 1
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "generator_id": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  ],
+  "additionalProperties": false
+}

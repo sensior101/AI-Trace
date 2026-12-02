@@ -1,0 +1,1 @@
+{"job_id": "550e8400-e29b-41d4-a716-446655440000", "status": "failed", "stage": "decoding", "progress": 5, "error": {"code": "UNDECODABLE", "message": "영상을 디코딩할 수 없습니다. 다른 파일로 다시 업로드해 주세요.", "retryable": false}, "result_ready": false}

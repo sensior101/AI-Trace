@@ -1,0 +1,8 @@
+{
+  "segment_id": "s4",
+  "evidence_status": "unavailable",
+  "method": "frame_mask",
+  "frames": [],
+  "summary": "근거 계산 중 오류가 발생해 근거를 제공할 수 없습니다. 점수는 유효합니다.",
+  "limitations": []
+}

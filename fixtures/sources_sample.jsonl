@@ -1,0 +1,2 @@
+{"source_id": "real_pex_0001", "label": 0, "split": "train", "path": "sources/real_pex_0001.mp4", "duration_s": 12.0, "origin": "example-stock", "origin_url": null, "license": "example-license", "generator_id": null, "genre": "city", "native_fps": 29.97, "native_size": [1920, 1080]}
+{"source_id": "ai_gv_0001", "label": 1, "split": "train", "path": "sources/ai_gv_0001.mp4", "duration_s": 8.0, "origin": "example-benchmark", "origin_url": null, "license": "example-license", "generator_id": "generator_A", "genre": "city", "native_fps": 24, "native_size": [1280, 720]}

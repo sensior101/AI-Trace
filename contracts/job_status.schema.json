@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "JobStatus",
+  "type": "object",
+  "required": ["job_id", "status", "stage", "progress", "error", "result_ready"],
+  "properties": {
+    "job_id": {"type": "string"},
+    "status": {"enum": ["queued", "running", "completed", "partial", "failed"]},
+    "stage": {"enum": ["queued", "decoding", "inference", "explaining", "saving", "done"]},
+    "progress": {"type": "integer", "minimum": 0, "maximum": 100},
+    "error": {"oneOf": [{"type": "null"}, {"$ref": "error.schema.json#/properties/error"}]},
+    "result_ready": {"type": "boolean"}
+  },
+  "additionalProperties": false
+}

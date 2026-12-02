@@ -1,0 +1,15 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+node_modules/
+frontend/dist/
+*.mp4
+*.mov
+*.webm
+*.npz
+*.npy
+*.pt
+*.pth
+*.safetensors
+/ai-trace-data/

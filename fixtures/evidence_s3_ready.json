@@ -1,0 +1,11 @@
+{
+  "segment_id": "s3",
+  "evidence_status": "ready",
+  "method": "frame_mask+patch_occlusion",
+  "frames": [
+    {"time_s": 3.25, "delta_score": 18.4, "image_asset_id": "frame_s3_0325", "heatmap_asset_id": "heat_s3_0325"},
+    {"time_s": 3.75, "delta_score": 6.1, "image_asset_id": "frame_s3_0375", "heatmap_asset_id": null}
+  ],
+  "summary": "3.25초 프레임을 빼고 다시 계산하면 점수가 18.4점 낮아집니다.",
+  "limitations": ["기여 영역은 생성 여부의 확정 증거가 아닙니다."]
+}

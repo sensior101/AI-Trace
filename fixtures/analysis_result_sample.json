@@ -1,0 +1,23 @@
+{
+  "schema_version": "1.0",
+  "job_id": "550e8400-e29b-41d4-a716-446655440000",
+  "status": "partial",
+  "model_version": "fixture",
+  "duration_s": 8.0,
+  "sample_fps": 4,
+  "threshold": 80,
+  "temperature": 1.0,
+  "video_url": "/api/v1/jobs/550e8400-e29b-41d4-a716-446655440000/video",
+  "segments": [
+    {"id": "s0", "start_s": 0.0, "end_s": 1.0, "score": 12, "raw_score": 12.3, "level": "low", "evidence_status": "not_computed"},
+    {"id": "s1", "start_s": 1.0, "end_s": 2.0, "score": 29, "raw_score": 29.4, "level": "low", "evidence_status": "not_computed"},
+    {"id": "s2", "start_s": 2.0, "end_s": 3.0, "score": 43, "raw_score": 43.0, "level": "uncertain", "evidence_status": "ready"},
+    {"id": "s3", "start_s": 3.0, "end_s": 4.0, "score": 91, "raw_score": 90.6, "level": "high", "evidence_status": "ready"},
+    {"id": "s4", "start_s": 4.0, "end_s": 5.0, "score": 80, "raw_score": 79.5, "level": "high", "evidence_status": "unavailable"},
+    {"id": "s5", "start_s": 5.0, "end_s": 6.0, "score": 67, "raw_score": 66.8, "level": "elevated", "evidence_status": "ready"},
+    {"id": "s6", "start_s": 6.0, "end_s": 7.0, "score": null, "raw_score": null, "level": "unknown", "evidence_status": "unavailable"},
+    {"id": "s7", "start_s": 7.0, "end_s": 8.0, "score": 18, "raw_score": 17.9, "level": "low", "evidence_status": "not_computed"}
+  ],
+  "high_ranges": [{"start_s": 3.0, "end_s": 5.0}],
+  "warnings": ["6.0–7.0초 구간 프레임을 디코딩하지 못해 점수가 없습니다."]
+}

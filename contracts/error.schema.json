@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "error.schema.json",
+  "title": "ErrorResponse",
+  "type": "object",
+  "required": ["error"],
+  "properties": {
+    "error": {
+      "type": "object",
+      "required": ["code", "message", "retryable"],
+      "properties": {
+        "code": {"enum": ["BAD_REQUEST", "NOT_FOUND", "RESULT_NOT_READY", "FILE_TOO_LARGE",
+                          "UNSUPPORTED_VIDEO", "INVALID_DURATION", "UNDECODABLE", "INTERNAL"]},
+        "message": {"type": "string"},
+        "retryable": {"type": "boolean"}
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

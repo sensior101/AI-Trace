@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Evidence",
+  "type": "object",
+  "required": ["segment_id", "evidence_status", "method", "frames", "summary", "limitations"],
+  "properties": {
+    "segment_id": {"type": "string", "pattern": "^s[0-9]+$"},
+    "evidence_status": {"enum": ["ready", "unavailable"]},
+    "method": {"enum": ["frame_mask", "frame_mask+patch_occlusion"]},
+    "frames": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["time_s", "delta_score", "image_asset_id", "heatmap_asset_id"],
+        "properties": {
+          "time_s": {"type": "number", "minimum": 0},
+          "delta_score": {"type": "number", "minimum": -100, "maximum": 100},
+          "image_asset_id": {"type": "string", "pattern": "^[a-z0-9_]+$"},
+          "heatmap_asset_id": {"type": ["string", "null"], "pattern": "^[a-z0-9_]+$"}
+        },
+        "additionalProperties": false
+      }
+    },
+    "summary": {"type": "string"},
+    "limitations": {"type": "array", "items": {"type": "string"}}
+  },
+  "allOf": [
+    {"if": {"properties": {"evidence_status": {"const": "unavailable"}}},
+     "then": {"properties": {"frames": {"maxItems": 0}}}}
+  ],
+  "additionalProperties": false
+}

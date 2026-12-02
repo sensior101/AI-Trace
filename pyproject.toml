@@ -1,0 +1,41 @@
+[project]
+name = "ai-trace"
+version = "0.1.0"
+description = "AI-generated segment localization in mixed videos"
+requires-python = ">=3.12,<3.14"
+dependencies = [
+  "torch",
+  "torchvision",
+  "transformers>=4.45",
+  "peft>=0.13",
+  "numpy",
+  "av",
+  "opencv-python-headless",
+  "imageio-ffmpeg",
+  "scikit-learn",
+  "pandas",
+  "matplotlib",
+  "tqdm",
+  "jsonschema",
+  "fastapi",
+  "uvicorn[standard]",
+  "python-multipart",
+  "pytest",
+  "httpx",
+]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+torch = { index = "pytorch-cu128" }
+torchvision = { index = "pytorch-cu128" }
+
+[[tool.uv.index]]
+name = "pytorch-cu128"
+url = "https://download.pytorch.org/whl/cu128"
+explicit = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests", "backend/tests"]
+pythonpath = ["."]

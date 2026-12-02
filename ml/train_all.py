@@ -19,6 +19,9 @@ STEPS = [
     ("B1r", ["-m", "ml.train", "--model", "B1r", "--seeds", "0", "1", "2"]),
     ("B3r", ["-m", "ml.train", "--model", "B3r", "--seeds", "0", "1", "2"]),
     ("experiments", ["-m", "ml.run_experiments"]),
+    # E2 · LoRA (오래 걸림: --from B2 로 따로 실행)
+    ("B2", ["-m", "ml.lora", "--model", "B2", "--seed", "0"]),
+    ("B3", ["-m", "ml.lora", "--model", "B3", "--seed", "0"]),
 ]
 
 

@@ -27,8 +27,8 @@ CRFS = (18, 23, 28, 35)
 FEAT_DIR = DATA / "features" / FEAT_ID
 
 
-def cache_path(video_id: str, crf: int) -> Path:
-    return FEAT_DIR / f"{video_id}_crf{crf}.npz"
+def cache_path(video_id: str, crf: int, feat_dir: Path | None = None) -> Path:
+    return (feat_dir or FEAT_DIR) / f"{video_id}_crf{crf}.npz"
 
 
 def _work(job):

@@ -27,12 +27,13 @@ class SplitData:
     missing: list = field(default_factory=list)
 
 
-def load_split(split: str, crf: int, video_ids: set[str] | None = None) -> SplitData:
+def load_split(split: str, crf: int, video_ids: set[str] | None = None, feat_dir=None) -> SplitData:
+    """feat_dir: 특징 폴더(기본 = 고정 CLIP 캐시). LoRA 모델은 자기 특징 폴더를 넘긴다."""
     rows = [r for r in read_jsonl(MANIFEST) if r["split"] == split and (video_ids is None or r["video_id"] in video_ids)]
     xs, ms, ins, ts, fys, vids, slices, missing = [], [], [], [], [], [], {}, []
     n = 0
     for r in rows:
-        p = cache_path(r["video_id"], crf)
+        p = cache_path(r["video_id"], crf, feat_dir)
         if not p.exists():
             missing.append(r["video_id"])
             continue

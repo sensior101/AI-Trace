@@ -47,6 +47,7 @@ def _p(v):
 
 def main():
     D, X, E4 = load("detailed.json"), load("results.json"), load("e4_holdout.json")
+    E2 = {m: load(f"e2_{m}_seed0.json") for m in ("B2", "B3") if (R / f"e2_{m}_seed0.json").exists()}
     perf = load("inference_perf.json")
     motion = load("failures/motion_check.json")
     msc = load("failures/modelscope_check.json")
@@ -69,6 +70,9 @@ def main():
           f"{X['controls']['by_control']['C1_real_real']['fpr_real']['rate'] * 100:.1f}%, 실제 '동물' 영상 오탐률 "
           f"{X['controls']['genre_fpr']['animal']['real_fpr']['rate'] * 100:.0f}% vs '사람' "
           f"{X['controls']['genre_fpr']['people']['real_fpr']['rate'] * 100:.0f}%.",
+          *([f"- **E2 LoRA 미세조정 — 이득 없음.** CLIP에 LoRA를 붙여 함께 학습하면 검증 F1이 매 에폭 떨어져(B2 "
+              f"{E2['B2']['history'][0]['val_f1']:.3f}→{E2['B2']['history'][-1]['val_f1']:.3f}) 학습 전 상태로 조기 종료됐다. "
+              "학습 원본이 약 250개라 CLIP을 고치기에는 데이터가 부족하다."] if E2 else []),
           f"- **속도:** {perf['duration_s']}초 영상을 업로드부터 결과까지 **{perf['warm_run_s']}초**"
           f"(첫 실행 {perf['first_run_s']}초), VRAM {perf['peak_vram_mb']}MB. 배포 모델 학습은 seed당 약 "
           f"{np.mean([D['train_time']['B3p'][s]['seconds'] for s in '012']):.0f}초(특징 캐시 위).", ""]
@@ -166,6 +170,26 @@ def main():
                  f"{r['full_model']['recall'] * 100:.1f}% | {r['heldout_real_fpr'] * 100:.1f}% |")
     L += ["", "학습하지 않은 생성기도 대부분 잡는다. 다만 생성 흔적이 일반화된 것인지 AI 영상 전반의 내용·화풍 때문인지는 구분할 수 없다.", ""]
 
+    # ── 6b. E2 LoRA
+    if E2:
+        L += ["## 6b. CLIP LoRA 미세조정 (E2, seed 0)", "",
+              f"CLIP ViT-B/16 attention의 Q·V에 LoRA(rank {E2['B2']['config']['r']}, α {E2['B2']['config']['alpha']})를 붙이고 "
+              f"(학습 파라미터 {E2['B2']['lora_params']:,}개, CLIP의 0.34%), 이미 학습된 시간 모델 헤드와 함께 미세조정했다. "
+              "LoRA는 0에서 시작하므로 학습 전 모델은 출발 모델과 같다. 특징 캐시를 쓸 수 없어 매 에폭 영상을 다시 렌더·디코딩했다.", "",
+              "| 모델 | 출발 모델 | 에폭별 검증 F1 (0 = 학습 전) | 학습 시간 |", "|---|---|---|---|"]
+        for m, e in E2.items():
+            L.append(f"| {m} ({'CRF 18' if m == 'B2' else '압축 증강'}) | {e['base'].replace('B3p', 'B3′')} seed 0 | "
+                     + " → ".join(f"{h['val_f1']:.3f}" for h in e["history"]) + f" | {e['train_seconds'] / 60:.1f}분 |")
+        L += ["", "| 테스트 정확도 | " + " | ".join(f"CRF {c}" for c in CRFS) + " |", "|---|" + "---|" * len(CRFS)]
+        for m, e in E2.items():
+            base = e["base"]
+            L.append(f"| {base.replace('B3p', 'B3′')} seed 0 (고정 CLIP) | " + " | ".join(
+                f"{D['runs'][f'{base}|0|{c}']['val_thr']['accuracy'] * 100:.1f}%" for c in CRFS) + " |")
+            L.append(f"| {m} (LoRA) | " + " | ".join(f"{e['test'][str(c)]['val_thr']['accuracy'] * 100:.1f}%" for c in CRFS) + " |")
+        L += ["", "검증 F1이 학습 전보다 매 에폭 낮아져 조기 종료(인내 2에폭)됐고, 최고 시점이 학습 전이라 저장된 모델은 출발 모델과 사실상 같다"
+              "(테스트 차이는 bf16/fp16 연산 차이 수준). **이 데이터 규모(학습 원본 약 250개)에서는 CLIP을 미세조정해도 이득이 없고 오히려 과적합한다.** "
+              "seed 하나·최대 2에폭 결과이므로 학습률·데이터를 바꾼 추가 실험 여지는 있다.", ""]
+
     # ── 7. 시간
     L += ["## 7. 걸린 시간", "", "| 단계 | 시간 |", "|---|---|",
           "| 데이터 준비(목차 읽기·부분 추출·Kinetics 다운로드·정규화, 로그 기준 대략) | 약 11분 |",
@@ -199,6 +223,7 @@ def main():
           "uv run python -m ml.detailed_report     # 정확도·혼동행렬·시간 → reports/DETAILED.md",
           "uv run python -m ml.e4_holdout --generators Sora Gen2 ModelScope MoonValley   # → reports/E4.md",
           "uv run python -m ml.failure_cases       # 실패 사례 그림 → reports/failures/",
+          "uv run python -m ml.lora --model B2 --seed 0   # E2 LoRA (B3도 같은 방식)",
           "uv run python -m ml.test_report         # 이 문서", "```", "",
           "원자료: [`RESULTS.md`](RESULTS.md) · [`DETAILED.md`](DETAILED.md) · [`E4.md`](E4.md) · [`failures.md`](failures.md) · "
           "[`results.json`](results.json) · [`detailed.json`](detailed.json)", ""]

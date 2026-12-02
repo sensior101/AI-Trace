@@ -48,3 +48,32 @@ def gpu_lock(owner: str, poll_s: float = 2.0, log_every_s: float = 60.0):
             msvcrt.locking(fh.fileno(), msvcrt.LK_UNLCK, 1)
         finally:
             fh.close()
+
+
+@contextlib.contextmanager
+def try_gpu_lock(owner: str):
+    """GPU 락을 기다리지 않고 한 번만 시도한다. 잡으면 True, 다른 작업이 쓰는 중이면 False를 넘긴다.
+    웹 추론처럼 기다리면 안 되는 작업은 False일 때 CPU로 돈다."""
+    import msvcrt
+
+    LOCK_DIR.mkdir(parents=True, exist_ok=True)
+    fh = open(LOCK_PATH, "a+b")
+    try:
+        fh.seek(0)
+        msvcrt.locking(fh.fileno(), msvcrt.LK_NBLCK, 1)
+        got = True
+    except OSError:
+        got = False
+    try:
+        if got:
+            LOCK_PATH.with_suffix(".owner").write_text(f"{owner} pid={os.getpid()} since={time.strftime('%H:%M:%S')}",
+                                                       encoding="utf-8")
+        yield got
+    finally:
+        try:
+            if got:
+                LOCK_PATH.with_suffix(".owner").write_text("", encoding="utf-8")
+                fh.seek(0)
+                msvcrt.locking(fh.fileno(), msvcrt.LK_UNLCK, 1)
+        finally:
+            fh.close()

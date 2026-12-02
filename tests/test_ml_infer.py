@@ -35,8 +35,8 @@ def patched():
         model.out[1].bias.fill_(3.0)  # 점수를 높게 만들어 근거·히트맵 경로까지 타게 한다
     mp = pytest.MonkeyPatch()
     mp.setattr(infer, "load_model", lambda name=None: (model.eval(), 1.0, "test-random"))
-    mp.setattr(infer, "_encoder", lambda: FrameEncoder(device="cpu"))
-    mp.setattr(gl, "gpu_lock", lambda owner: contextlib.nullcontext())
+    mp.setattr(infer, "_encoder", lambda device="cpu": FrameEncoder(device="cpu"))
+    mp.setattr(gl, "try_gpu_lock", lambda owner: contextlib.nullcontext(False))
     yield
     mp.undo()
 

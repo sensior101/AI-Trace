@@ -48,10 +48,10 @@ def load_model(name: str | None = None):
     raise FileNotFoundError(f"체크포인트 없음: {cands} in {CKPT_DIR}")
 
 
-@lru_cache(maxsize=1)
-def _encoder():
+@lru_cache(maxsize=2)
+def _encoder(device: str = "cuda"):
     from ml.features import FrameEncoder
-    return FrameEncoder()
+    return FrameEncoder(device=device)
 
 
 def _save_png(arr: np.ndarray, path: Path):
@@ -64,7 +64,7 @@ def predict(video_path: str | Path, out_dir: str | Path,
             progress: Callable[[str, int], None] | None = None) -> dict:
     import av
     from ml.preprocess import normalize_video, sample_frames, to_clip_tensor
-    from tools.gpu_lock import gpu_lock
+    from tools.gpu_lock import try_gpu_lock
 
     progress = progress or (lambda s, p: None)
     video_path, out_dir = Path(video_path), Path(out_dir)
@@ -84,9 +84,11 @@ def predict(video_path: str | Path, out_dir: str | Path,
     progress("decoding", 25)
 
     model, T, model_id = load_model()
-    with gpu_lock("web:predict"):
-        enc = _encoder()
+    # GPU를 다른 작업(학습·생성)이 쓰는 중이면 기다리지 않고 CPU로 돈다
+    with try_gpu_lock("web:predict") as got_gpu:
+        enc = _encoder("cuda" if got_gpu and torch.cuda.is_available() else "cpu")
         dev = enc.device
+        max_patch = 999 if dev == "cuda" else 3  # CPU에서는 패치 히트맵을 상위 3구간만
         model = model.to(dev)
         progress("inference", 35)
         feats = torch.from_numpy(enc.encode(to_clip_tensor(frames)).astype(np.float32)).to(dev)
@@ -121,7 +123,8 @@ def predict(video_path: str | Path, out_dir: str | Path,
                     tag = f"{s['id']}_{int(round(t * 100)):05d}"
                     _save_png(frames[row], out_dir / "assets" / f"frame_{tag}.png")
                     heat_id = None
-                    if rank == 0 and s["score"] >= PATCH_MIN_SCORE and deltas[j] > 0:
+                    if rank == 0 and s["score"] >= PATCH_MIN_SCORE and deltas[j] > 0 and max_patch > 0:
+                        max_patch -= 1
                         hm = patch_heatmap(score, enc, frames[row], j, x[k], mask[k], in_seg[k])
                         h, wd, _ = frames[row].shape
                         _save_png(heatmap_rgba(hm, h, wd), out_dir / "assets" / f"heat_{tag}.png")

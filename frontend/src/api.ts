@@ -116,3 +116,8 @@ export const getResult = (id: string) => fetch(`${BASE}/jobs/${id}/result`).then
 export const getEvidence = (id: string, sid: string) =>
   fetch(`${BASE}/jobs/${id}/segments/${sid}/evidence`).then((r) => json<Evidence>(r))
 export const assetUrl = (id: string, assetId: string) => `${BASE}/jobs/${id}/assets/${assetId}`
+
+export async function deleteJob(id: string): Promise<void> {
+  const res = await fetch(`${BASE}/jobs/${id}`, { method: 'DELETE' })
+  if (!res.ok) await json<unknown>(res)
+}

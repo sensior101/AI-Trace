@@ -68,3 +68,8 @@ def get(job_id: str) -> dict | None:
     d = dict(row)
     d["error"] = json.loads(d["error"]) if d["error"] else None
     return d
+
+
+def delete(job_id: str):
+    with conn() as c:
+        c.execute("DELETE FROM jobs WHERE id=?", (job_id,))

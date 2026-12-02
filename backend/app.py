@@ -198,6 +198,17 @@ def asset(job_id: str, asset_id: str):
     return FileResponse(f, media_type="image/png")
 
 
+@app.delete("/api/v1/jobs/{job_id}", status_code=204)
+def delete_job(job_id: str):
+    """영상·결과·근거 이미지를 모두 지운다. 분석 중인 작업은 끝난 뒤에 지울 수 있다."""
+    j = _job_or_404(job_id)
+    if j["status"] in ("queued", "running"):
+        raise ApiError(409, "RESULT_NOT_READY", "분석 중인 작업은 끝난 뒤에 삭제할 수 있습니다.", True)
+    shutil.rmtree(JOBS_DIR / job_id, ignore_errors=True)
+    db.delete(job_id)
+    return Response(status_code=204)
+
+
 @app.get("/api/v1/health")
 def health():
     from backend.config import PREDICTOR

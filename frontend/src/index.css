@@ -116,6 +116,8 @@ button { font: inherit; }
   padding: 10px 24px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; background: #0b0e12;
 }
 .level-key b { margin-left: 2px; }
+.footer-actions { display: flex; gap: 8px; }
+.btn.danger { color: #ffb3b1; border-color: #5a2a2a; }
 
 @media (max-width: 960px) {
   .result { grid-template-columns: 1fr; }

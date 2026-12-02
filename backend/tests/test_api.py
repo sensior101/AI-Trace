@@ -165,3 +165,25 @@ def test_video_range(client, done_job):
 
 def test_unknown_path_is_json_error(client):
     _err_ok(client.get("/api/v1/nothing"), 404, "NOT_FOUND")
+
+
+def test_delete(client, vids):
+    r = _upload(client, vids["ok"])
+    job_id = r.json()["job_id"]
+    _wait(client, job_id)
+    from backend.config import JOBS_DIR
+    assert (JOBS_DIR / job_id).exists()
+    assert client.delete(f"/api/v1/jobs/{job_id}").status_code == 204
+    assert not (JOBS_DIR / job_id).exists()
+    for path in ("", "/result", "/video", "/segments/s0/evidence"):
+        _err_ok(client.get(f"/api/v1/jobs/{job_id}{path}"), 404, "NOT_FOUND")
+    _err_ok(client.delete(f"/api/v1/jobs/{job_id}"), 404, "NOT_FOUND")
+
+
+def test_delete_running_refused(client, vids):
+    from backend import db
+    r = _upload(client, vids["ok"])
+    job_id = r.json()["job_id"]
+    _wait(client, job_id)
+    db.update(job_id, status="running")
+    _err_ok(client.delete(f"/api/v1/jobs/{job_id}"), 409, "RESULT_NOT_READY")

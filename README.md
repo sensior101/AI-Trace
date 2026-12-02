@@ -62,6 +62,7 @@ powershell -File scripts/start_web.ps1 -Real            # 백엔드 :8000 (실�
 # 기존 결과 다시 열기: http://127.0.0.1:5173/?job=<작업 ID>
 ```
 
+녹화 전 점검: `uv run python -m backend.demo_check` (업로드→결과·근거 계약→이미지·Range→삭제까지 확인).
 `-Real`을 빼면 스텁 예측기(가짜 점수)로 화면만 확인할 수 있다. 사용할 체크포인트는 `$env:AITRACE_MODEL="B3p_seed0"`.
 
 ## 구조

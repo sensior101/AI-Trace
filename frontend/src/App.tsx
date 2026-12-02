@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { AnalysisResult, JobStatus, Segment } from './api'
-import { ApiError, getEvidence, getResult, getStatus, uploadVideo } from './api'
+import { ApiError, deleteJob, getEvidence, getResult, getStatus, uploadVideo } from './api'
 import { EvidencePanel } from './EvidencePanel'
 import { STAGE_LABEL, fmtTime, LEVEL_INFO } from './levels'
 import { Timeline } from './Timeline'
@@ -111,6 +111,19 @@ export default function App() {
     a.download = `ai-trace_${phase.name.replace(/\.[^.]+$/, '')}.json`
     a.click()
     URL.revokeObjectURL(a.href)
+  }
+
+  const removeResult = async () => {
+    if (phase.kind !== 'done') return
+    if (!window.confirm('이 영상과 분석 결과를 서버에서 삭제할까요? 되돌릴 수 없습니다.')) return
+    try {
+      await deleteJob(phase.jobId)
+      window.history.replaceState(null, '', window.location.pathname)
+      setSelected(null)
+      setPhase({ kind: 'idle' })
+    } catch (e) {
+      window.alert((e as Error).message)
+    }
   }
 
   const onFiles = (files: FileList | null) => {
@@ -247,9 +260,14 @@ export default function App() {
           </span>
         </span>
         {phase.kind === 'done' && (
-          <button className="btn ghost" onClick={exportJson}>
-            결과 JSON 내보내기
-          </button>
+          <span className="footer-actions">
+            <button className="btn ghost" onClick={exportJson}>
+              결과 JSON 내보내기
+            </button>
+            <button className="btn ghost danger" onClick={removeResult}>
+              결과 삭제
+            </button>
+          </span>
         )}
       </footer>
     </div>

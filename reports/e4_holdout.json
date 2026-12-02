@@ -1,0 +1,74 @@
+{
+ "created": "2026-12-02 17:31",
+ "base_model": "B3p seed 0",
+ "runs": {
+  "Sora": {
+   "train_videos_kept": 436,
+   "train_videos_total": 700,
+   "heldout": {
+    "n_segments": 694,
+    "recall": 0.9596541786743515,
+    "mean_score": 89.86380256562137
+   },
+   "full_model": {
+    "n_segments": 694,
+    "recall": 0.9985590778097982,
+    "mean_score": 89.43701214680411
+   },
+   "heldout_real_fpr": 0.07761310452418096,
+   "full_real_fpr": 0.06981279251170047,
+   "heldout_threshold": 0.4599999999999999
+  },
+  "Gen2": {
+   "train_videos_kept": 392,
+   "train_videos_total": 700,
+   "heldout": {
+    "n_segments": 384,
+    "recall": 1.0,
+    "mean_score": 96.28028369819125
+   },
+   "full_model": {
+    "n_segments": 384,
+    "recall": 1.0,
+    "mean_score": 94.97058383810023
+   },
+   "heldout_real_fpr": 0.06903276131045241,
+   "full_real_fpr": 0.06981279251170047,
+   "heldout_threshold": 0.4699999999999999
+  },
+  "ModelScope": {
+   "train_videos_kept": 415,
+   "train_videos_total": 700,
+   "heldout": {
+    "n_segments": 429,
+    "recall": 0.7132867132867133,
+    "mean_score": 71.14370055149347
+   },
+   "full_model": {
+    "n_segments": 429,
+    "recall": 0.7645687645687645,
+    "mean_score": 73.25898099230442
+   },
+   "heldout_real_fpr": 0.062012480499219966,
+   "full_real_fpr": 0.06981279251170047,
+   "heldout_threshold": 0.42999999999999994
+  },
+  "MoonValley": {
+   "train_videos_kept": 405,
+   "train_videos_total": 700,
+   "heldout": {
+    "n_segments": 183,
+    "recall": 0.9562841530054644,
+    "mean_score": 82.2095750581697
+   },
+   "full_model": {
+    "n_segments": 183,
+    "recall": 0.9672131147540983,
+    "mean_score": 80.13847427941411
+   },
+   "heldout_real_fpr": 0.09126365054602184,
+   "full_real_fpr": 0.06981279251170047,
+   "heldout_threshold": 0.3499999999999999
+  }
+ }
+}

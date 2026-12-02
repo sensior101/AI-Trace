@@ -16,7 +16,7 @@ import random
 
 import numpy as np
 
-from data.common import DATA, RAW, SOURCES_JSONL, read_jsonl, write_jsonl
+from data.common import DATA, RAW, REPO, SOURCES_JSONL, read_jsonl, write_jsonl
 
 GENRES = {
     "landscape": "a video frame of a natural landscape, sky, sea or mountains",
@@ -26,6 +26,21 @@ GENRES = {
     "object": "a close-up video frame of an object, food or product",
 }
 GENRE_CACHE = RAW / "genre_cache.json"
+EXCLUDE = REPO / "data" / "exclude.tsv"
+
+
+def load_exclude() -> dict[str, str]:
+    out = {}
+    for line in EXCLUDE.read_text(encoding="utf-8").splitlines():
+        if line.strip() and not line.startswith("#"):
+            sid, _, why = line.partition("	")
+            out[sid.strip()] = why.strip()
+    return out
+
+
+def _emb(out):
+    """transformers 5.x는 get_*_features가 출력 객체를 돌려준다(사영된 임베딩 = pooler_output)."""
+    return out if hasattr(out, "norm") else out.pooler_output
 
 
 def middle_frame(path):
@@ -51,13 +66,13 @@ def tag_genres(rows: list[dict]) -> dict[str, str]:
             labels = list(GENRES)
             with torch.no_grad():
                 t = proc(text=list(GENRES.values()), return_tensors="pt", padding=True).to(dev)
-                tf = model.get_text_features(**t)
+                tf = _emb(model.get_text_features(**t))
                 tf = tf / tf.norm(dim=-1, keepdim=True)
                 for i in range(0, len(todo), 32):
                     batch = todo[i:i + 32]
                     imgs = [middle_frame(DATA / r["path"]) for r in batch]
                     px = proc(images=imgs, return_tensors="pt").to(dev)
-                    imf = model.get_image_features(**px)
+                    imf = _emb(model.get_image_features(**px))
                     imf = imf / imf.norm(dim=-1, keepdim=True)
                     probs = (100 * imf @ tf.T).softmax(-1).cpu().numpy()
                     for r, p in zip(batch, probs):
@@ -112,7 +127,9 @@ def main():
     args = ap.parse_args()
 
     meta = read_jsonl(RAW / "normalized_meta.jsonl")
-    meta = [m for m in meta if (DATA / m["path"]).exists()]
+    excl = load_exclude()
+    meta = [m for m in meta if (DATA / m["path"]).exists() and m["source_id"] not in excl]
+    print(f"제외 목록 {len(excl)}개 적용 → 후보 {len(meta)}개")
     rows = pick_balanced(meta, args.per_class, args.seed)
     genres = tag_genres(rows)
     out = []

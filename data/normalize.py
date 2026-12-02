@@ -1,6 +1,8 @@
-"""raw 영상을 같은 규격으로 정규화한다: 16:9 중앙 크롭, 320×180, 8fps, H.264 CRF 18, 음성 제거, 최대 20초.
+"""raw 영상을 같은 규격으로 정규화한다: 16:9 중앙 크롭 → 가운데 2/3 확대 크롭 → 320×180, 8fps, H.264 CRF 18, 음성 제거, 최대 20초.
 
-실제와 AI에 **똑같은 ffmpeg 명령**을 쓴다. 다시 실행하면 이미 처리한 것은 건너뛴다.
+실제와 AI에 **똑같은 ffmpeg 명령**을 쓴다.
+- 가운데 2/3만 쓰는 이유: AI 영상 상당수가 구석에 워터마크(PIKA LABS, moonvalley.ai 등)를 갖고 있다. 실제 영상도 똑같이 잘라 크롭 자체가 단서가 되지 않게 한다.
+- 크롭 영역의 가로가 320px보다 작은 원본(확대가 필요한 원본)은 실제·AI 구분 없이 제외한다. 실제 영상만 흐릿해지는 지름길을 막기 위해서다. 다시 실행하면 이미 처리한 것은 건너뛴다.
 결과 메타데이터는 raw/normalized_meta.jsonl 에 누적되고, build_sources.py가 이를 읽는다.
 
     uv run python -m data.normalize            # 처리 후 raw 원본 삭제
@@ -18,8 +20,14 @@ from data.common import (CRF_SOURCE, FPS, HEIGHT, MAX_SOURCE_S, RAW, SOURCES_DIR
                          read_jsonl, write_jsonl)
 
 META = RAW / "normalized_meta.jsonl"
-VF = (f"fps={FPS},scale={WIDTH}:{HEIGHT}:force_original_aspect_ratio=increase:flags=area,"
-      f"crop={WIDTH}:{HEIGHT},setsar=1")
+ZOOM = 1.5
+VF = (f"fps={FPS},crop=w='min(iw,ih*16/9)':h='min(ih,iw*9/16)',"
+      f"crop=w='iw/{ZOOM}':h='ih/{ZOOM}',scale={WIDTH}:{HEIGHT}:flags=area,setsar=1")
+
+
+def crop_width(w: int, h: int) -> float:
+    """16:9 크롭 후 가운데 1/ZOOM 영역의 가로(px). WIDTH 이상이어야 확대 없이 정규화된다."""
+    return min(w, h * 16 / 9) / ZOOM
 
 
 def ffmpeg_cmd(src: Path, dst: Path) -> list[str]:
@@ -71,6 +79,9 @@ def main():
             continue
         try:
             nat = probe(raw)
+            if crop_width(nat["width"], nat["height"]) < WIDTH * 0.95:
+                failed.append((sid, f"해상도 부족 {nat['width']}x{nat['height']} (크롭 가로 {crop_width(nat['width'], nat['height']):.0f}px)"))
+                continue
             if nat["fps"] < 8:
                 failed.append((sid, f"fps {nat['fps']} < 8"))
                 continue

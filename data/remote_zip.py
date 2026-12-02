@@ -3,6 +3,7 @@
 GenVideo-Val.zip(13.9GB)을 통째로 받지 않고, 목차만 읽은 뒤 고른 영상만 받는다.
 
     uv run python -m data.remote_zip index                 # 목차 → AITRACE_DATA/raw/genvideo_val_index.jsonl
+    uv run python -m data.remote_zip select --per-gen 32   # 생성기별 무작위 선택 → raw/ai_select.txt
     uv run python -m data.remote_zip fetch <목록.txt>       # 목록의 멤버만 raw/genvideo_val/ 아래로 추출 (이어받기)
 """
 from __future__ import annotations
@@ -119,6 +120,25 @@ def cmd_index(_args):
     print(f"목차 {n}개 → {INDEX}")
 
 
+def cmd_select(args):
+    import collections
+    import random
+    rows = [json.loads(l) for l in INDEX.read_text(encoding="utf-8").splitlines() if l.strip()]
+    by = collections.defaultdict(list)
+    for r in rows:
+        n = r["name"]
+        if n.startswith("__MACOSX") or "/Fake/" not in n or not n.lower().endswith((".mp4", ".mov")):
+            continue
+        by[n.split("/")[2]].append(n)
+    rng = random.Random(args.seed)
+    sel = []
+    for gen in sorted(by):
+        sel += rng.sample(sorted(by[gen]), min(len(by[gen]), args.per_gen))
+    out = RAW / "ai_select.txt"
+    out.write_text("\n".join(sel) + "\n", encoding="utf-8")
+    print(f"{len(sel)}개 → {out}", {g: min(len(v), args.per_gen) for g, v in sorted(by.items())})
+
+
 def cmd_fetch(args):
     names = [l.strip() for l in Path(args.list).read_text(encoding="utf-8").splitlines() if l.strip()]
     zf = open_zip()
@@ -150,6 +170,10 @@ def main():
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(required=True)
     sub.add_parser("index").set_defaults(fn=cmd_index)
+    p = sub.add_parser("select")
+    p.add_argument("--per-gen", type=int, default=32)
+    p.add_argument("--seed", type=int, default=20261202)
+    p.set_defaults(fn=cmd_select)
     p = sub.add_parser("fetch")
     p.add_argument("list")
     p.set_defaults(fn=cmd_fetch)

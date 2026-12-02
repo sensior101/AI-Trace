@@ -3,13 +3,14 @@ import type { AnalysisResult, JobStatus, Segment } from './api'
 import { ApiError, deleteJob, getEvidence, getResult, getStatus, uploadVideo } from './api'
 import { EvidencePanel } from './EvidencePanel'
 import { ParticleField } from './ParticleField'
+import { LandingSections } from './LandingSections'
 import { LEVEL_INFO, STAGES, fmtTime } from './levels'
 import { Timeline } from './Timeline'
 
 type Phase =
   | { kind: 'idle' }
   | { kind: 'uploading'; pct: number; name: string }
-  | { kind: 'processing'; jobId: string; status: JobStatus | null; name: string }
+  | { kind: 'processing'; jobId: string; status: JobStatus | null; name: string; result?: AnalysisResult }
   | { kind: 'done'; jobId: string; result: AnalysisResult; name: string }
   | { kind: 'failed'; message: string; name?: string }
 
@@ -23,9 +24,11 @@ function initialPhase(): Phase {
 
 function Logo() {
   return (
-    <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden>
-      <rect x="1" y="1" width="24" height="24" rx="7" fill="#1b2230" stroke="#33405a" />
-      <path d="M5 16h3l2-6 3 10 2.5-7 1.5 3h4" fill="none" stroke="#f0524f" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+    <svg className="brand-mark" width="44" height="44" viewBox="0 0 64 64" fill="none" aria-hidden>
+      <path d="M43 12V9c0-2-2-3-4-2L9 17c-2 1-3 2-3 4v27c0 2 2 3 4 2l3-1" stroke="#eeeef0" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M53 19v-3c0-2-2-3-4-2L19 24c-2 1-3 2-3 4v27c0 2 2 3 4 2l3-1" stroke="#eeeef0" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="m30 31 27-10c2-1 3 0 3 2v24c0 2-1 3-3 4L30 61c-2 1-3 0-3-2V35c0-2 1-3 3-4Z" stroke="#f0524f" strokeWidth="2.5" strokeLinejoin="round" />
+      <path d="m40 35 10 4-10 10Z" fill="#f5f5f7" />
     </svg>
   )
 }
@@ -36,11 +39,15 @@ export default function App() {
   const [time, setTime] = useState(0)
   const [drag, setDrag] = useState(false)
   const [revealed, setRevealed] = useState(false)
+  const [displayPct, setDisplayPct] = useState(0)
+  const displayPctRef = useRef(0)
   const videoRef = useRef<HTMLVideoElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
 
   const start = useCallback(async (file: File) => {
     setSelected(null)
+    displayPctRef.current = 0
+    setDisplayPct(0)
     setPhase({ kind: 'uploading', pct: 0, name: file.name })
     try {
       const { job_id } = await uploadVideo(file, (pct) => setPhase({ kind: 'uploading', pct, name: file.name }))
@@ -65,7 +72,7 @@ export default function App() {
           setPhase({ kind: 'failed', message: st.error?.message ?? '분석에 실패했습니다.', name: processingName })
         } else if (st.result_ready) {
           const result = await getResult(processingId)
-          if (alive) setPhase({ kind: 'done', jobId: processingId, result, name: processingName })
+          if (alive) setPhase({ kind: 'processing', jobId: processingId, result, status: { ...st, progress: 100, stage: 'done' }, name: processingName })
         } else {
           setPhase((p) => (p.kind === 'processing' ? { ...p, status: st } : p))
           timer = window.setTimeout(tick, 1000)
@@ -80,6 +87,29 @@ export default function App() {
       window.clearTimeout(timer)
     }
   }, [processingId, processingName])
+
+  const progressTarget = phase.kind === 'processing' ? Math.max(0, Math.min(100, Math.round(phase.status?.progress ?? 0))) : 0
+  useEffect(() => {
+    if (!processingId || progressTarget <= displayPctRef.current) return
+    let timer = 0
+    const interval = Math.max(4, Math.min(24, 360 / (progressTarget - displayPctRef.current)))
+    const count = () => {
+      displayPctRef.current = Math.min(progressTarget, displayPctRef.current + 1)
+      setDisplayPct(displayPctRef.current)
+      if (displayPctRef.current < progressTarget) timer = window.setTimeout(count, interval)
+    }
+    timer = window.setTimeout(count, interval)
+    return () => window.clearTimeout(timer)
+  }, [processingId, progressTarget])
+
+  useEffect(() => {
+    if (phase.kind !== 'processing' || !phase.result || displayPct < 100) return
+    const completed = phase
+    const timer = window.setTimeout(() => {
+      setPhase({ kind: 'done', jobId: completed.jobId, result: completed.result!, name: completed.name })
+    }, 120)
+    return () => window.clearTimeout(timer)
+  }, [phase, displayPct])
 
   // 재생 위치를 부드럽게 따라간다
   const isDone = phase.kind === 'done'
@@ -156,16 +186,24 @@ export default function App() {
   const busy = phase.kind === 'uploading' || phase.kind === 'processing'
   const pct = phase.kind === 'uploading' ? phase.pct : phase.kind === 'processing' ? (phase.status?.progress ?? 0) : 0
   const stageIdx =
-    phase.kind === 'processing' ? STAGES.findIndex((s) => s.key === phase.status?.stage) : phase.kind === 'uploading' ? -1 : -1
+    phase.kind === 'processing' ? phase.result ? STAGES.length : STAGES.findIndex((s) => s.key === phase.status?.stage) : phase.kind === 'uploading' ? -1 : -1
 
   return (
     <div className="app">
       <header className="top">
         <div className="brand">
           <Logo />
-          <span className="logo">AI-TRACE</span>
-          <span className="tagline">혼합 영상의 AI 생성 구간 추정</span>
+          <span className="logo">AI<span className="brand-dash">-</span>Trace</span>
         </div>
+        {(phase.kind === 'idle' || phase.kind === 'failed') && (
+          <nav className="landing-nav" aria-label="페이지 섹션">
+            <a href="#about">About</a>
+            <a href="#use-cases">Use Cases</a>
+            <a href="#how-it-works">How it Works</a>
+            <a href="#technology">Technology</a>
+            <a href="#github">Github</a>
+          </nav>
+        )}
         <div className="top-right">
           {phase.kind === 'done' && (
             <span className="filename" title={phase.name}>
@@ -191,20 +229,21 @@ export default function App() {
       </header>
 
       {(phase.kind === 'idle' || phase.kind === 'failed') && (
+        <div className="landing-page">
         <main className={`landing ${revealed ? 'revealed' : ''}`}>
           <div className="depth" aria-hidden>
             <div className="floor" />
             <div className="fog" />
           </div>
-          <ParticleField onReveal={() => setRevealed(true)} />
+          <ParticleField startExpanded={revealed} onReveal={() => setRevealed(true)} />
           <div className="vignette" aria-hidden />
-          <section className="hero">
-            <h1 className="hero-title">AI-Tracker</h1>
+          <section className="hero" aria-hidden={!revealed}>
+            <h1 className="hero-title">AI-Trace</h1>
             <p className="hero-sub">
               영상 속 <em>AI로 만든 구간</em>을 추적합니다.
             </p>
           </section>
-          <section className="dash-wrap">
+          <section className="dash-wrap" inert={!revealed}>
             <div
               className={`dash ${drag ? 'drag' : ''}`}
               role="button"
@@ -232,7 +271,7 @@ export default function App() {
                 <i />
                 <i />
                 <i />
-                <span>AI-Tracker · 분석 대시보드</span>
+                <span>AI-Trace · 분석 대시보드</span>
               </div>
               <div className="dash-body">
                 {phase.kind === 'failed' && (
@@ -257,19 +296,38 @@ export default function App() {
             </div>
           </section>
         </main>
+        <LandingSections />
+        </div>
       )}
 
       {busy && (
-        <main className="progress-view" aria-busy>
-          <div className="progress-card">
-            <p className="progress-name">{phase.name}</p>
+        <main className={`progress-view ${phase.kind === 'uploading' ? 'is-uploading' : ''}`} aria-busy>
+          <div className="depth" aria-hidden>
+            <div className="floor" />
+            <div className="fog" />
+          </div>
+          <div className="vignette" aria-hidden />
+          {phase.kind === 'uploading' && (
+            <div className="upload-status" role="status">
+              <span className="upload-spinner" aria-hidden />
+              <strong>영상을 업로드하고 있습니다</strong>
+              <span className="muted">업로드가 끝나면 구간 분석을 시작합니다.</span>
+              <span className="sr-only">업로드 {pct}%</span>
+            </div>
+          )}
+          <div className="progress-card" aria-hidden={phase.kind === 'uploading' ? true : undefined}>
+            <div className="progress-file"><span className="progress-file-label">파일명</span><span className="progress-name" title={phase.name}>{phase.name}</span></div>
             <div className="progress-head">
-              <span>{phase.kind === 'uploading' ? '업로드 중' : '분석 중'}</span>
-              <span className="progress-pct">{pct}%</span>
+              <span>분석 중</span>
+              {phase.kind === 'uploading' ? <i className="skeleton skeleton-number" /> : <span className="progress-pct">{displayPct}%</span>}
             </div>
-            <div className="progress-bar" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
-              <i style={{ width: `${pct}%` }} />
-            </div>
+            {phase.kind === 'uploading' ? (
+              <div className="skeleton skeleton-track" />
+            ) : (
+              <div className="progress-bar" role="progressbar" aria-label="분석 진행률" aria-valuenow={displayPct} aria-valuemin={0} aria-valuemax={100}>
+                <i style={{ width: `${displayPct}%` }}><span className="progress-wave" aria-hidden /></i>
+              </div>
+            )}
             <ol className="steps">
               {STAGES.map((s, i) => {
                 const state = phase.kind === 'uploading' ? 'todo' : i < stageIdx ? 'done' : i === stageIdx ? 'now' : 'todo'

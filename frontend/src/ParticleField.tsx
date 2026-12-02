@@ -1,20 +1,11 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
-/**
- * 첫 화면 3D 입자 애니메이션 (Canvas 2D + 직접 원근 투영).
- * 1) 사방에 흩어진 빨간 입자들이 가운데로 모여 꽉 찬 구가 된다 (~1.6초, 입자마다 약간씩 늦게 출발)
- * 2) 구가 3D로 자전한다 (~3초)
- * 3) 구가 경도 방향으로 풀리며 3D S자 곡선(튜브)이 된다 (~2초) → onReveal 호출
- * 4) 곡선 모양은 유지하고 입자들만 둥둥 떠다니며, 곡선 전체가 3D로 살짝 흔들린다 (계속)
- * 배경: 멀리 있는 먼지 입자들이 천천히 다가오는 깊이층.
- * prefers-reduced-motion이면 바로 4단계를 정지 화면으로 그린다.
- */
+/** 빛이 모여 회전하는 구를 만들고, 클릭하면 곡선으로 펼쳐진다. */
 const N = 1500
 const DUST = 260
 const T_GATHER = 1.6
-const T_SPIN = 3.0
 const T_MORPH = 2.0
-const SPIN = 0.9 // rad/s
+const SPIN = 0.45 // rad/s
 const FOCAL = 900 // 원근 초점 거리(px)
 
 type P = {
@@ -53,8 +44,11 @@ function makeParticles(): P[] {
   return ps
 }
 
-export function ParticleField({ onReveal }: { onReveal?: () => void }) {
+export function ParticleField({ onReveal, startExpanded = false }: { onReveal?: () => void; startExpanded?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null)
+  const requestedRef = useRef(startExpanded)
+  const hoverRef = useRef({ active: false, x: 0, y: 0 })
+  const [opened, setOpened] = useState(startExpanded)
   const revealRef = useRef(onReveal)
   revealRef.current = onReveal
 
@@ -88,21 +82,27 @@ export function ParticleField({ onReveal }: { onReveal?: () => void }) {
 
     const t0 = performance.now()
     let last = t0
-    const morphStart = T_GATHER + T_SPIN
+    let hoverStrength = 0
+    let morphStart = reduce || startExpanded ? 0 : Infinity
 
     const frame = (now: number) => {
-      const t = reduce ? 60 : (now - t0) / 1000
+      const t = reduce || startExpanded ? 60 + (reduce ? 0 : (now - t0) / 1000) : (now - t0) / 1000
       const dt = Math.min(0.05, (now - last) / 1000)
       last = now
+      const hoverTarget = hoverRef.current.active && !requestedRef.current && !reduce ? 1 : 0
+      hoverStrength += (hoverTarget - hoverStrength) * (1 - Math.exp(-dt * 7))
+      if (requestedRef.current && !Number.isFinite(morphStart)) morphStart = Math.max(t, T_GATHER + 0.5)
       if (!revealed && t >= morphStart) {
         revealed = true
         revealRef.current?.()
       }
       const cx = w / 2, cy = h * 0.5
       const R = Math.min(w, h) * 0.24 // 구 반지름(px)
-      const halfLen = w * 0.46 // 곡선 반길이
       const amp = Math.min(h * 0.2, 150)
       const tube = Math.max(10, R * 0.09)
+      const edge = w / 2 + 64
+      const halfLen = edge * (FOCAL * 1.1 + amp + tube + 12)
+        / Math.max(FOCAL * 0.1, FOCAL * Math.cos(0.22) - edge * Math.sin(0.22))
 
       ctx.clearRect(0, 0, w, h)
 
@@ -123,7 +123,9 @@ export function ParticleField({ onReveal }: { onReveal?: () => void }) {
       }
 
       // ── 회전: 구 단계에서는 자전, 곡선 단계에서는 살짝 흔들림
-      const spinAng = t < T_GATHER ? 0 : SPIN * Math.min(t - T_GATHER, T_SPIN + T_MORPH)
+      const spinAng = Number.isFinite(morphStart)
+        ? Math.atan2(Math.sin(SPIN * morphStart), Math.cos(SPIN * morphStart)) + SPIN * Math.max(0, t - morphStart)
+        : SPIN * t
       const m = ease(clamp01((t - morphStart) / T_MORPH))
       const sway = Math.sin(t * 0.35) * 0.22 * m
       const pitch = 0.38 * (1 - m) + 0.18 * m
@@ -158,9 +160,19 @@ export function ParticleField({ onReveal }: { onReveal?: () => void }) {
         const z1 = -x * syaw + z * cyaw
         const y2 = y * cp - z1 * sp
         const z2 = y * sp + z1 * cp
-        px[i] = x1
-        py[i] = y2
-        pz[i] = z2
+        const hover = hoverRef.current
+        const projection = FOCAL / Math.max(50, z2 + FOCAL * 1.1)
+        const distance = Math.hypot(x1 * projection - hover.x, y2 * projection - hover.y)
+        const reach = R * 0.84
+        const local = clamp01(1 - distance / reach)
+        const falloff = local * local * (3 - 2 * local)
+        const front = clamp01(-z2 / (R * 0.2))
+        const ripple = Math.sin(distance / reach * Math.PI * 3 - t * 8)
+          * 0.1575 * falloff * front * hoverStrength * g * (1 - m)
+        const scale = 1 + ripple
+        px[i] = x1 * scale
+        py[i] = y2 * scale
+        pz[i] = z2 * scale
       }
 
       // 먼 것부터 그린다
@@ -195,5 +207,36 @@ export function ParticleField({ onReveal }: { onReveal?: () => void }) {
     }
   }, [])
 
-  return <canvas ref={ref} className="particles" aria-hidden />
+  return (
+    <>
+      <canvas ref={ref} className="particles" aria-hidden />
+      {!opened && (
+        <button
+          className="orb-trigger"
+          aria-label="구를 눌러 분석 대시보드 열기"
+          onPointerEnter={(event) => {
+            if (event.pointerType !== 'touch') hoverRef.current.active = true
+          }}
+          onPointerMove={(event) => {
+            if (event.pointerType === 'touch') return
+            const bounds = ref.current?.getBoundingClientRect()
+            if (!bounds) return
+            hoverRef.current = {
+              active: true,
+              x: event.clientX - bounds.left - bounds.width / 2,
+              y: event.clientY - bounds.top - bounds.height / 2,
+            }
+          }}
+          onPointerLeave={() => { hoverRef.current.active = false }}
+          onPointerCancel={() => { hoverRef.current.active = false }}
+          onClick={() => {
+            hoverRef.current.active = false
+            requestedRef.current = true
+            setOpened(true)
+          }}
+        >
+        </button>
+      )}
+    </>
+  )
 }

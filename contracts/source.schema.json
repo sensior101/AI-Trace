@@ -63,12 +63,12 @@
     },
     "genre": {
       "type": "string",
-      "description": "landscape|people|city|animal|object|other 등"
+      "description": "CLIP zero-shot으로 붙인 장르(실제·AI 같은 방식): landscape|people|city|animal|object|other"
     },
     "native_fps": {
       "type": "number",
       "minimum": 8,
-      "description": "정규화 전 원본 fps. 8 미만 원본은 제외(프레임 복제가 지름길이 됨)"
+      "description": "정규화 전 원본 fps. 8 미만 원본은 제외"
     },
     "native_size": {
       "type": "array",

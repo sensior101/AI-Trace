@@ -2,31 +2,97 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Mix recipe (manifest.jsonl 한 줄)",
   "type": "object",
-  "required": ["video_id", "split", "duration_s", "fps", "control", "sources", "generator_ids", "seed"],
+  "required": [
+    "video_id",
+    "split",
+    "duration_s",
+    "fps",
+    "control",
+    "sources",
+    "generator_ids",
+    "seed"
+  ],
   "properties": {
-    "video_id": {"type": "string", "pattern": "^[a-z0-9_]+$"},
-    "split": {"enum": ["train", "val", "test"]},
-    "duration_s": {"type": "number", "minimum": 2, "maximum": 120},
-    "fps": {"const": 24},
-    "control": {"enum": [null, "C1_real_real", "C2_ai_ai", "C3_unedited", "C4_genre_matched"],
-                "description": "null = 일반 혼합 영상"},
+    "video_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9_]+$"
+    },
+    "split": {
+      "enum": [
+        "train",
+        "val",
+        "test"
+      ]
+    },
+    "duration_s": {
+      "type": "number",
+      "minimum": 2,
+      "maximum": 120
+    },
+    "fps": {
+      "const": 8,
+      "description": "정규화 fps. 실제·AI 모두 8fps로 맞춘다(fps 지름길 제거)"
+    },
+    "control": {
+      "enum": [
+        null,
+        "C1_real_real",
+        "C2_ai_ai",
+        "C3_unedited",
+        "C4_genre_matched"
+      ],
+      "description": "null = 일반 혼합 영상"
+    },
     "sources": {
-      "type": "array", "minItems": 1,
+      "type": "array",
+      "minItems": 1,
       "items": {
         "type": "object",
-        "required": ["id", "src_start_s", "start_s", "end_s", "label"],
+        "required": [
+          "id",
+          "src_start_s",
+          "start_s",
+          "end_s",
+          "label"
+        ],
         "properties": {
-          "id": {"type": "string", "description": "source_id"},
-          "src_start_s": {"type": "number", "minimum": 0, "description": "원본 안에서 잘라 쓰는 시작 시각"},
-          "start_s": {"type": "number", "minimum": 0, "description": "혼합 영상 안 시작 시각"},
-          "end_s": {"type": "number", "exclusiveMinimum": 0},
-          "label": {"enum": [0, 1]}
+          "id": {
+            "type": "string",
+            "description": "source_id"
+          },
+          "src_start_s": {
+            "type": "number",
+            "minimum": 0,
+            "description": "원본 안에서 잘라 쓰는 시작 시각"
+          },
+          "start_s": {
+            "type": "number",
+            "minimum": 0,
+            "description": "혼합 영상 안 시작 시각"
+          },
+          "end_s": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "label": {
+            "enum": [
+              0,
+              1
+            ]
+          }
         },
         "additionalProperties": false
       }
     },
-    "generator_ids": {"type": "array", "items": {"type": "string"}},
-    "seed": {"type": "integer"}
+    "generator_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "seed": {
+      "type": "integer"
+    }
   },
   "additionalProperties": false
 }

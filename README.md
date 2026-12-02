@@ -7,7 +7,8 @@
 - 시간 모델: 2초 문맥 창(4fps × 8프레임) → Transformer 2층 → 중앙 1초 구간 점수
 - 압축 증강(B3′): 학습 중 H.264 CRF 18/23/28/35 버전을 무작위로 사용
 - 근거: 프레임 마스킹(창에서 프레임 하나를 빼고 재계산) + 7×7 패치 가림 히트맵
-- 결과: [`reports/RESULTS.md`](reports/RESULTS.md), 데이터: [`data/SOURCES.md`](data/SOURCES.md) · [`data/STATS.md`](data/STATS.md) · [`data/SHORTCUT_CHECK.md`](data/SHORTCUT_CHECK.md)
+- **테스트 결과 보고서: [`reports/TEST_REPORT.md`](reports/TEST_REPORT.md)** (정확도·압축·근거·지름길·미학습 생성기·시간·실패 사례)
+- 원자료: [`reports/RESULTS.md`](reports/RESULTS.md) · [`reports/DETAILED.md`](reports/DETAILED.md), 데이터: [`data/SOURCES.md`](data/SOURCES.md) · [`data/STATS.md`](data/STATS.md) · [`data/SHORTCUT_CHECK.md`](data/SHORTCUT_CHECK.md)
 
 > 의심 점수는 진위를 증명하지 않습니다. 이 모델이 학습한 생성기·영상 분포 밖에서는 점수의 의미가 약합니다.
 
@@ -50,6 +51,10 @@ uv run python -m ml.train --model B0  --seeds 0 1 2
 uv run python -m ml.train --model B1  --seeds 0 1 2
 uv run python -m ml.train --model B3p --seeds 0 1 2
 uv run python -m ml.run_experiments                     # → reports/RESULTS.md, reports/results.json, reports/figures/
+uv run python -m ml.detailed_report                      # 정확도·혼동행렬·시간 → reports/DETAILED.md
+uv run python -m ml.e4_holdout --generators Sora Gen2 ModelScope MoonValley
+uv run python -m ml.failure_cases
+uv run python -m ml.test_report                          # 종합 보고서 → reports/TEST_REPORT.md
 ```
 
 체크포인트: `AITRACE_DATA/checkpoints/{B0,B1,B3p}_seed{0,1,2}.pt` (각 수 MB).

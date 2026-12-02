@@ -13,7 +13,16 @@ from typing import Sequence
 
 import numpy as np
 
-from data.common import CRF_SOURCE, DATA, FPS, SOURCES_JSONL, ffmpeg_exe, read_jsonl
+from data.common import CRF_SOURCE, DATA, FPS, HEIGHT, SOURCES_JSONL, WIDTH, ffmpeg_exe, read_jsonl
+
+DEGRADE_CRF = 123  # 캐시 이름용 가상 CRF: "화질 저하 + CRF 23" 버전
+
+
+def degrade_params(entry: dict) -> tuple[float, float]:
+    """영상마다 정해진(seed 기반) 화질 저하: 축소 배율 0.35~0.8, 블러 시그마 0~1.2. 실제·AI 구간에 똑같이 적용된다."""
+    import random
+    r = random.Random(entry["seed"] * 7 + 3)
+    return r.uniform(0.35, 0.8), r.uniform(0.0, 1.2)
 
 
 @lru_cache(maxsize=1)
@@ -41,7 +50,15 @@ def render_mix(entry: dict, crf: int | None, out_path: str | Path, *,
         n = _frames(p["end_s"]) - _frames(p["start_s"])
         filters.append(f"[{i}:v]trim=start_frame={a}:end_frame={a + n},setpts=PTS-STARTPTS,fps={FPS}[v{i}]")
     concat_in = "".join(f"[v{i}]" for i in range(len(pieces)))
-    filters.append(f"{concat_in}concat=n={len(pieces)}:v=1:a=0[out]")
+    if crf == DEGRADE_CRF:
+        # 화질 지름길 제거용: 영상 전체를 작게 줄였다가 다시 키우고 살짝 흐리게 한다(실제·AI 똑같이)
+        s, sigma = degrade_params(entry)
+        w2, h2 = max(16, int(WIDTH * s) // 2 * 2), max(16, int(HEIGHT * s) // 2 * 2)
+        blur = f",gblur=sigma={sigma:.2f}" if sigma > 0.05 else ""
+        filters.append(f"{concat_in}concat=n={len(pieces)}:v=1:a=0,scale={w2}:{h2}:flags=area,"
+                       f"scale={WIDTH}:{HEIGHT}:flags=bilinear{blur}[out]")
+    else:
+        filters.append(f"{concat_in}concat=n={len(pieces)}:v=1:a=0[out]")
 
     with tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False, encoding="utf-8") as f:
         f.write(";\n".join(filters))
@@ -50,7 +67,7 @@ def render_mix(entry: dict, crf: int | None, out_path: str | Path, *,
         # ffmpeg 7+ 의 "-/옵션 파일" 문법 (9에서 -filter_complex_script 제거됨)
         cmd = [ffmpeg_exe(), "-y", "-v", "error", *inputs, "-/filter_complex", script, "-map", "[out]",
                "-frames:v", str(_frames(entry["duration_s"])), "-an", "-c:v", "libx264", "-preset", "medium",
-               "-crf", str(CRF_SOURCE if crf is None else crf), "-pix_fmt", "yuv420p", "-g", str(FPS * 2),
+               "-crf", str(CRF_SOURCE if crf is None else 23 if crf == DEGRADE_CRF else crf), "-pix_fmt", "yuv420p", "-g", str(FPS * 2),
                "-threads", "1", "-r", str(FPS), str(out_path)]
         subprocess.run(cmd, check=True, capture_output=True)
     finally:

@@ -33,6 +33,8 @@ CONFIGS = {
     # 정규화 강화판 (models.build가 hidden 128·dropout 0.3·입력 dropout 0.2로 만든다)
     "B1r": {"lr": 3e-4, "wd": 0.05, "epochs": 40, "patience": 8, "batch": 256, "crfs": [18], "frame_drop": 0.25},
     "B3r": {"lr": 3e-4, "wd": 0.05, "epochs": 40, "patience": 8, "batch": 256, "crfs": list(CRFS), "frame_drop": 0.25},
+    # 2차: 새 원본(DAVIS·휴대폰 실제, Wan 2.1 AI) 추가 + 화질 저하 버전(가상 CRF 123)까지 섞어 학습
+    "B4": {"lr": 3e-4, "wd": 0.01, "epochs": 40, "patience": 6, "batch": 256, "crfs": list(CRFS) + [123]},
 }
 
 

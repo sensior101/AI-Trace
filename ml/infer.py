@@ -1,6 +1,6 @@
 """웹 데모용 추론. 계약: contracts/README.md 2절의 predict().
 
-사용 모델: 환경변수 AITRACE_MODEL(예: "B3p_seed0"). 없으면 B3p → B1 → B0 순서로 있는 체크포인트를 쓴다.
+사용 모델: 환경변수 AITRACE_MODEL(예: "B4_seed0"). 없으면 B4 → B3p → B1 → B0 순서로 있는 체크포인트를 쓴다.
 """
 from __future__ import annotations
 
@@ -37,7 +37,7 @@ def _level(score):
 @lru_cache(maxsize=1)
 def load_model(name: str | None = None):
     name = name or os.environ.get("AITRACE_MODEL")
-    cands = [name] if name else ["B3p_seed0", "B1_seed0", "B0_seed0"]
+    cands = [name] if name else ["B4_seed0", "B3p_seed0", "B1_seed0", "B0_seed0"]
     for c in cands:
         p = CKPT_DIR / f"{c}.pt"
         if p.exists():

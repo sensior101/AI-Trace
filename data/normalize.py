@@ -37,7 +37,12 @@ def ffmpeg_cmd(src: Path, dst: Path) -> list[str]:
 
 
 def safe_id(s: str) -> str:
-    return re.sub(r"[^A-Za-z0-9_-]", "_", s)
+    """영문·숫자는 그대로. 한글 등 다른 글자가 있으면 이름 충돌을 막으려고 짧은 해시를 붙인다."""
+    out = re.sub(r"[^A-Za-z0-9_-]", "_", s)
+    if out != s:
+        import hashlib
+        out = f"{out.strip('_') or 'v'}_{hashlib.md5(s.encode('utf-8')).hexdigest()[:8]}"
+    return out
 
 
 def discover() -> list[dict]:
@@ -51,6 +56,25 @@ def discover() -> list[dict]:
                 items.append({"source_id": f"ai_{safe_id(gen)}_{safe_id(p.stem)}", "label": 1, "generator_id": gen,
                               "origin": "GenVideo-Val (DeMamba)", "license": "research benchmark (DeMamba, arXiv:2405.19707)",
                               "raw": p})
+    davis = RAW / "davis" / "clips"
+    if davis.exists():
+        for p in sorted(davis.glob("*.mp4")):
+            items.append({"source_id": f"real_davis_{safe_id(p.stem)}", "label": 0, "generator_id": None,
+                          "origin": "DAVIS 2017 (480p)", "license": "DAVIS 2017 (research use)", "raw": p})
+    phone = RAW / "phone"
+    if phone.exists():
+        for p in sorted(phone.iterdir()):
+            if p.is_file() and p.suffix.lower() in (".mp4", ".mov", ".webm", ".m4v", ".3gp", ".mkv"):
+                items.append({"source_id": f"real_phone_{safe_id(p.stem)}", "label": 0, "generator_id": None,
+                              "origin": "직접 촬영(휴대폰)", "license": "본인 촬영", "raw": p, "keep_raw": True})
+    wan = RAW / "modern" / "wan21"
+    if wan.exists():
+        for p in sorted(wan.glob("wan21_*.mp4")):
+            if ".tmp" in p.name:
+                continue
+            items.append({"source_id": f"ai_Wan21_{safe_id(p.stem)}", "label": 1, "generator_id": "Wan2.1",
+                          "origin": "직접 생성(Wan 2.1 T2V 1.3B, 2025)", "license": "생성물(모델 Apache-2.0)",
+                          "raw": p, "keep_raw": True})
     kin = RAW / "kinetics" / "clips"
     if kin.exists():
         for p in sorted(kin.glob("*.mp4")):
@@ -74,7 +98,7 @@ def main():
         dst = SOURCES_DIR / f"{sid}.mp4"
         if sid in meta and dst.exists():
             skipped += 1
-            if not args.keep_raw:
+            if not args.keep_raw and not it.get("keep_raw"):
                 raw.unlink(missing_ok=True)
             continue
         try:
@@ -103,14 +127,14 @@ def main():
             dst.unlink(missing_ok=True)
             failed.append((sid, repr(e)[-200:]))
             continue
-        meta[sid] = {k: v for k, v in it.items() if k != "raw"} | {
+        meta[sid] = {k: v for k, v in it.items() if k not in ("raw", "keep_raw")} | {
             "path": f"sources/{sid}.mp4", "duration_s": round(out["duration_s"], 3),
             "native_fps": nat["fps"], "native_size": [nat["width"], nat["height"]],
             "raw_name": raw.name,
         }
         write_jsonl(META, meta.values())
         done += 1
-        if not args.keep_raw:
+        if not args.keep_raw and not it.get("keep_raw"):
             raw.unlink(missing_ok=True)
         if done % 25 == 0:
             print(f"[normalize] {done}개 처리", flush=True)

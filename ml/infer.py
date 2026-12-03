@@ -86,6 +86,11 @@ def predict(video_path: str | Path, out_dir: str | Path,
         traces = detect(video_path)
     except Exception:  # noqa: BLE001
         traces = None
+    try:  # 영상 내부 노이즈 일관성(참고 근거)
+        from ml.consistency import detect as noise_detect
+        noise = noise_detect(video_path)
+    except Exception:  # noqa: BLE001
+        noise = None
     progress("decoding", 25)
 
     model, T, model_id = load_model()
@@ -115,16 +120,18 @@ def predict(video_path: str | Path, out_dir: str | Path,
         progress("explaining", 70)
         ev_dir = out_dir / "evidence"
         ev_dir.mkdir(parents=True, exist_ok=True)
+        nchg = (noise or {}).get("change")
         targets = [s for s in segs if s["score"] is not None
-                   and (s["score"] >= EVIDENCE_MIN_SCORE or _trace_for(traces, s))]
+                   and (s["score"] >= EVIDENCE_MIN_SCORE or _trace_for(traces, s)
+                        or (nchg and s["start_s"] >= nchg["at_s"] - 1e-6))]
         for n, s in enumerate(targets):
             k = int(s["id"][1:])
             tr = _trace_for(traces, s)
-            if s["score"] < EVIDENCE_MIN_SCORE:  # 점수는 낮지만 편집 흔적이 있는 구간: 편집 흔적 근거만
+            if s["score"] < EVIDENCE_MIN_SCORE:  # 점수는 낮지만 편집 흔적·노이즈 변화가 있는 구간: 그 근거만
+                what = "다른 영상을 이어 붙인 편집 흔적" if tr else "영상 앞부분과 다른 노이즈 수준"
                 ev = {"segment_id": s["id"], "evidence_status": "ready", "method": "edit_trace", "frames": [],
-                      "summary": (f"모델 점수는 {s['score']}점으로 낮지만, 이 구간에서 다른 영상을 이어 붙인 편집 흔적이 "
-                                  "발견됐습니다."),
-                      "details": _details(s, segs, model_id, None, None, traces, tr),
+                      "summary": f"모델 점수는 {s['score']}점으로 낮지만, 이 구간에서 {what}이 발견됐습니다.",
+                      "details": _details(s, segs, model_id, None, None, traces, tr, noise),
                       "limitations": LIMITATIONS}
                 s["evidence_status"] = "ready"
                 (ev_dir / f"{s['id']}.json").write_text(json.dumps(ev, ensure_ascii=False), encoding="utf-8")
@@ -159,7 +166,7 @@ def predict(video_path: str | Path, out_dir: str | Path,
                 ev = {"segment_id": s["id"], "evidence_status": "ready",
                       "method": "frame_mask+patch_occlusion" if any(i["heatmap_asset_id"] for i in items) else "frame_mask",
                       "frames": items, "summary": summary,
-                      "details": _details(s, segs, model_id, items, heat_info, traces, tr),
+                      "details": _details(s, segs, model_id, items, heat_info, traces, tr, noise),
                       "limitations": LIMITATIONS}
                 s["evidence_status"] = "ready"
             except Exception as e:  # noqa: BLE001 - 근거 실패는 점수를 지우지 않는다
@@ -188,6 +195,7 @@ def predict(video_path: str | Path, out_dir: str | Path,
         "temperature": round(T, 4), "video_url": None, "segments": segs, "high_ranges": high,
         "warnings": [f"{s['start_s']:.1f}–{s['end_s']:.1f}초 구간은 프레임을 읽지 못해 점수가 없습니다." for s in nulls],
         "edit_traces": None if traces is None else {k: v for k, v in traces.items() if k != "per_second"},
+        "noise_change": None if noise is None else noise.get("change"),
     }
 
 
@@ -228,7 +236,7 @@ def _heat_desc(hm: np.ndarray) -> dict | None:
     return {"where": where, "area": float(sel.mean()), "drop": float(pos.max())}
 
 
-def _details(s, segs, model_id, items, heat, traces, tr) -> list[dict]:
+def _details(s, segs, model_id, items, heat, traces, tr, noise=None) -> list[dict]:
     """근거 화면에 보여 줄 항목별 설명."""
     out = []
     note = MODEL_NOTE.get(model_id.split("_")[0], "")
@@ -286,4 +294,18 @@ def _details(s, segs, model_id, items, heat, traces, tr) -> list[dict]:
             out.append({"title": "편집 흔적",
                         "text": "이 구간에서는 반복 프레임이 발견되지 않았습니다. 같은 프레임레이트로 만든 영상을 이어 붙였다면 "
                                 "이 방법으로는 경계가 드러나지 않습니다."})
+    chg = (noise or {}).get("change")
+    if chg and s["start_s"] >= chg["at_s"] - 1e-6:
+        how = "매끈해졌습니다" if chg["ratio"] < 1 else "거칠어졌습니다"
+        out.append({"title": "노이즈 일관성 (참고)",
+                    "text": f"{chg['at_s']:.0f}초부터 화면의 미세한 노이즈가 앞부분의 {chg['ratio']:.2f}배로 {how}"
+                            f"(앞 {chg['before']:.3f} → 뒤 {chg['after']:.3f}). 같은 카메라로 이어 찍은 영상은 노이즈 수준이 "
+                            "크게 바뀌지 않는데, 실제 촬영본 뒤에 AI로 연장한 부분은 생성기가 노이즈를 새로 그리기 때문에 "
+                            "수준이 갑자기 달라집니다. 다만 조명이 바뀌거나 휴대폰이 자동으로 노이즈를 지우면 실제 영상에서도 "
+                            "생길 수 있어서(실제 영상 172개 중 8%) 참고 근거로만 봐 주세요."})
+    elif noise is not None and noise.get("noise_per_s"):
+        if not chg:
+            out.append({"title": "노이즈 일관성 (참고)",
+                        "text": "영상 전체에서 미세한 노이즈 수준이 크게 바뀌는 지점이 없습니다. 같은 카메라·같은 처리로 "
+                                "이어진 영상과 일치합니다."})
     return out

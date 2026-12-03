@@ -7,16 +7,22 @@
 - 시간 모델: 2초 문맥 창(4fps × 8프레임) → Transformer 2층 → 중앙 1초 구간 점수
 - 웹 데모 모델 **B5c**: 최신 생성기 16종(AIGVDBench)과 화질을 맞춘 실제 영상(OpenVid-HD 고화질 + GenBuster 일반 화질)으로 학습.
   실제 영상 화질이 정답 단서가 되지 않게 해서, 최신 시험 세트의 실제 영상 오탐을 1차 모델 33.6%에서 0.7%로 줄였다.
-- 근거 3종
+- 최종 판단(게이팅): B5c가 60점 이상인 구간은 B5c 점수를 그대로 쓰고, 미만인 구간은 보조 판단 모델(로지스틱 회귀, `ml/fusion.py`)이
+  B5c 점수·노이즈 일관성·편집 흔적 수치 8개로 점수를 낸다. 실제 프레임에서 이어 생성한 AI(같은 장면 연장·삽입)처럼 B5c가 생김새로는
+  못 잡는 구간을 보완한다. 합성 데이터 교차검증에서 같은 장면 AI 검출 15% → 70%, 실제 영상 오탐은 9.2% → 9.7%(60점 기준).
+- 근거
   1. 프레임 마스킹: 창에서 프레임 하나를 빼고 다시 계산해 점수에 기여한 프레임을 찾는다.
   2. 패치 가림 히트맵(7×7): 그 프레임에서 가렸을 때 점수가 가장 많이 떨어지는 영역.
   3. 편집 흔적: 원본 fps에서 반복되는 프레임으로 다른 프레임레이트 영상을 이어 붙인 구간을 찾는다(`ml/edit_traces.py`).
+  4. 노이즈 일관성: 원본 해상도에서 1초마다 노이즈 수준을 재서 영상 나머지와 2배 이상 다른 구간을 찾는다(`ml/consistency.py`).
+  5. 최종 판단: 보조 판단 모델이 점수를 낸 구간은 입력 항목별 기여(가중치 × 값)를 보여 준다.
 
 ### 보고서
 
 - **[`reports/README.md`](reports/README.md)**: 모든 실험 문서와 결과 파일 안내
 - [`reports/1_baseline_report.md`](reports/1_baseline_report.md): 1차 실험 종합 (정확도·압축·근거·지름길·미학습 생성기·속도)
 - [`reports/2_principles_modern.md`](reports/2_principles_modern.md): 실전 오탐 원인 분석, AI 흔적 원칙 검증, 최신 데이터 재학습(B5·B5c), 외부 탐지기 비교, 편집 흔적
+- [`reports/3_final_judgment.md`](reports/3_final_judgment.md): 같은 장면 AI 삽입 실패 분석, 노이즈 일관성, 최종 판단 모델(로지스틱 회귀 게이팅), 관련 연구(TASLE) 비교
 - 데이터: [`data/SOURCES.md`](data/SOURCES.md) · [`data/STATS.md`](data/STATS.md) · [`data/SHORTCUT_CHECK.md`](data/SHORTCUT_CHECK.md)
 
 > 의심 점수는 진위를 증명하지 않습니다. 이 모델이 학습한 생성기·영상 분포 밖에서는 점수의 의미가 약합니다.
@@ -67,6 +73,7 @@ uv run python -m ml.test_report                          # 1차 종합 보고서
 ```
 
 최신 데이터 재학습(B5)과 원칙 검증은 [`reports/2_principles_modern.md`](reports/2_principles_modern.md)의 "재현" 절에 명령이 있다.
+최종 판단 모델(합성 데이터·학습·비교)은 [`reports/3_final_judgment.md`](reports/3_final_judgment.md)의 "재현" 절에 명령이 있다. 학습된 가중치는 `models/fusion.json`(웹이 읽는다).
 
 체크포인트: `AITRACE_DATA/checkpoints/{B0,B1,B3p,B4,B5,B5c}_seed{0,1,2}.pt` (각 수 MB).
 

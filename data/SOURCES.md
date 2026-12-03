@@ -67,3 +67,9 @@
 - 실제 영상에 고화질(OpenVid-HD)과 일반 화질(GenBuster)을 섞어, 화질이 정답 단서가 되지 않게 했다(Real Data Lies, ICML 2026의 품질 정렬).
 - 정규화는 1차와 같은 명령(`data/normalize.py`). 1,210개 모두 통과했다.
 - split(`data/modern_sources.py`): 원칙 3차 측정에 쓴 영상 중 실제 전부와 AI 생성기당 10개를 test로 고정했다. 나머지는 train 85%, val 15%. 원본 수는 train 실제 504 / AI 343, val 84 / 68, test 141 / 179. 혼합 영상 1,200개(id `v3_`)를 만들었다.
+
+## 4차 (12/04): 같은 장면 AI 삽입과 최종 판단 모델 데이터
+
+- **같은 장면 AI 클립 15개:** Wan 2.1 VACE 1.3B(Apache-2.0)로 직접 생성했다(`data/gen_extend.py`). 실제 영상(OpenVid-HD·GenBuster의 train·val split)의 일부 프레임을 조건으로 주고 앞·뒤·가운데를 생성해, 실제 촬영본에서 이어지는 AI 구간을 만든다(연장·앞 삽입·중간 삽입 각 5개). 480×272, 16fps.
+- **판단 모델 학습용 합성 영상 713개:** 새 다운로드 없이 기존 파일을 ffmpeg로 이어 붙였다(`data/fusion_data.py`). B5c가 학습 때 보지 않은 val·test split만 썼다. 구성은 [reports/3_final_judgment.md](../reports/3_final_judgment.md) 5장 참고.
+- 생성 영상과 합성 영상은 데이터 폴더(`AITRACE_DATA/raw/modern/ext`, `AITRACE_DATA/fusion`)에만 있고 저장소에는 넣지 않는다.

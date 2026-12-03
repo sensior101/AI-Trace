@@ -55,6 +55,8 @@
         "end_s": {"type": "number", "exclusiveMinimum": 0},
         "score": {"type": ["integer", "null"], "minimum": 0, "maximum": 100},
         "raw_score": {"type": ["number", "null"], "minimum": 0, "maximum": 100},
+        "model_score": {"description": "학습 모델(B5c 등)이 낸 원점수. raw_score는 최종 판단 점수", "type": ["number", "null"], "minimum": 0, "maximum": 100},
+        "decided_by": {"description": "최종 점수를 정한 근거: model(B5c ≥ 60이라 모델 점수 그대로) 또는 fusion(B5c < 60 구간에서 보조 판단 모델 점수)", "enum": ["model", "fusion"]},
         "level": {"enum": ["low", "uncertain", "elevated", "high", "unknown"]},
         "evidence_status": {"enum": ["ready", "unavailable", "not_computed"]}
       },

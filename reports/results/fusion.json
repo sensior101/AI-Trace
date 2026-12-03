@@ -1,0 +1,123 @@
+{
+ "features": [
+  "b5c",
+  "noise_dev",
+  "noise_bnd",
+  "noise_sep",
+  "dup_density",
+  "dup_ratio",
+  "trace_bnd",
+  "fps_conv"
+ ],
+ "n_segments": 5884,
+ "n_videos": 713,
+ "B5c 단독 (60점)": {
+  "auroc": 0.861,
+  "ai_insert": {
+   "ai_recall": 0.639,
+   "real_fpr": 0.078,
+   "n_seg": 1833
+  },
+  "ai_same": {
+   "ai_recall": 0.152,
+   "real_fpr": 0.013,
+   "n_seg": 111
+  },
+  "ai_whole": {
+   "ai_recall": 0.718,
+   "real_fpr": null,
+   "n_seg": 216
+  },
+  "real": {
+   "ai_recall": null,
+   "real_fpr": 0.092,
+   "n_seg": 1375
+  },
+  "real_edit": {
+   "ai_recall": null,
+   "real_fpr": 0.102,
+   "n_seg": 1399
+  },
+  "real_edit_fps": {
+   "ai_recall": null,
+   "real_fpr": 0.087,
+   "n_seg": 950
+  }
+ },
+ "판단 모델 (60점, 교차검증)": {
+  "auroc": 0.916,
+  "ai_insert": {
+   "ai_recall": 0.833,
+   "real_fpr": 0.088,
+   "n_seg": 1833
+  },
+  "ai_same": {
+   "ai_recall": 0.818,
+   "real_fpr": 0.0,
+   "n_seg": 111
+  },
+  "ai_whole": {
+   "ai_recall": 0.722,
+   "real_fpr": null,
+   "n_seg": 216
+  },
+  "real": {
+   "ai_recall": null,
+   "real_fpr": 0.097,
+   "n_seg": 1375
+  },
+  "real_edit": {
+   "ai_recall": null,
+   "real_fpr": 0.13,
+   "n_seg": 1399
+  },
+  "real_edit_fps": {
+   "ai_recall": null,
+   "real_fpr": 0.144,
+   "n_seg": 950
+  }
+ },
+ "판단 모델 (80점, 교차검증)": {
+  "auroc": 0.916,
+  "ai_insert": {
+   "ai_recall": 0.715,
+   "real_fpr": 0.041,
+   "n_seg": 1833
+  },
+  "ai_same": {
+   "ai_recall": 0.485,
+   "real_fpr": 0.0,
+   "n_seg": 111
+  },
+  "ai_whole": {
+   "ai_recall": 0.685,
+   "real_fpr": null,
+   "n_seg": 216
+  },
+  "real": {
+   "ai_recall": null,
+   "real_fpr": 0.054,
+   "n_seg": 1375
+  },
+  "real_edit": {
+   "ai_recall": null,
+   "real_fpr": 0.081,
+   "n_seg": 1399
+  },
+  "real_edit_fps": {
+   "ai_recall": null,
+   "real_fpr": 0.059,
+   "n_seg": 950
+  }
+ },
+ "coef": {
+  "b5c": 1.603,
+  "noise_dev": 0.251,
+  "noise_bnd": 0.259,
+  "noise_sep": 0.02,
+  "dup_density": 1.116,
+  "dup_ratio": 0.374,
+  "trace_bnd": 0.244,
+  "fps_conv": -0.119
+ }
+}

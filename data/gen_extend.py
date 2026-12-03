@@ -32,7 +32,7 @@ MODEL_DIR = DATA / "models" / "wan21_vace_1.3b_bf16"
 EMB = MODEL_DIR / "prompt_embeds.pt"
 OUT = RAW / "modern" / "ext"
 LIST = OUT / "ext.jsonl"
-W, H = 624, 352          # 16:9에 가깝고 16의 배수
+W, H = 480, 272          # 16:9에 가깝고 16의 배수 (8GB VRAM 안에서 클립당 수 분)
 GEN_FPS = 16
 NUM_FRAMES = 49          # 4k+1, 약 3초
 CTX = 13                 # 연장·앞 삽입: 조건으로 주는 실제 프레임(약 0.8초) → 생성 36프레임(약 2.25초)
@@ -326,7 +326,7 @@ def main():
     ap.add_argument("--cleanup", action="store_true")
     ap.add_argument("--n", type=int, default=300)  # 검증 단계에서는 --limit 로 소량만
     ap.add_argument("--mix", type=int, default=600, help="연장 혼합 영상 수(--register)")
-    ap.add_argument("--steps", type=int, default=25)
+    ap.add_argument("--steps", type=int, default=20)
     ap.add_argument("--limit", type=int, default=None, help="이번에 생성할 최대 개수(시험용)")
     args = ap.parse_args()
     LOGS.mkdir(parents=True, exist_ok=True)

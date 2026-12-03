@@ -115,9 +115,9 @@ def predict(video_path: str | Path, out_dir: str | Path,
             r = None if math.isnan(raw[k]) else round(float(raw[k]), 2)
             s = None if r is None else int(r + 0.5)
             segs.append({"id": f"s{k}", "start_s": round(a, 3), "end_s": round(b, 3), "score": s, "raw_score": r,
-                         "level": _level(s), "evidence_status": "not_computed"})
+                         "model_score": r, "decided_by": "model", "level": _level(s), "evidence_status": "not_computed"})
+        fusion_x = _final_judgment(segs, raw, noise, traces)
 
-        _apply_joint(segs, traces, (noise or {}).get("change"))
         progress("explaining", 70)
         ev_dir = out_dir / "evidence"
         ev_dir.mkdir(parents=True, exist_ok=True)
@@ -132,7 +132,7 @@ def predict(video_path: str | Path, out_dir: str | Path,
                 what = "다른 영상을 이어 붙인 편집 흔적" if tr else "영상 앞부분과 다른 노이즈 수준"
                 ev = {"segment_id": s["id"], "evidence_status": "ready", "method": "edit_trace", "frames": [],
                       "summary": f"모델 점수는 {s['score']}점으로 낮지만, 이 구간에서 {what}이 발견됐습니다.",
-                      "details": _details(s, segs, model_id, None, None, traces, tr, noise),
+                      "details": _details(s, segs, model_id, None, None, traces, tr, noise, fusion_x),
                       "limitations": LIMITATIONS}
                 s["evidence_status"] = "ready"
                 (ev_dir / f"{s['id']}.json").write_text(json.dumps(ev, ensure_ascii=False), encoding="utf-8")
@@ -167,7 +167,7 @@ def predict(video_path: str | Path, out_dir: str | Path,
                 ev = {"segment_id": s["id"], "evidence_status": "ready",
                       "method": "frame_mask+patch_occlusion" if any(i["heatmap_asset_id"] for i in items) else "frame_mask",
                       "frames": items, "summary": summary,
-                      "details": _details(s, segs, model_id, items, heat_info, traces, tr, noise),
+                      "details": _details(s, segs, model_id, items, heat_info, traces, tr, noise, fusion_x),
                       "limitations": LIMITATIONS}
                 s["evidence_status"] = "ready"
             except Exception as e:  # noqa: BLE001 - 근거 실패는 점수를 지우지 않는다
@@ -178,8 +178,6 @@ def predict(video_path: str | Path, out_dir: str | Path,
             (ev_dir / f"{s['id']}.json").write_text(json.dumps(ev, ensure_ascii=False), encoding="utf-8")
             progress("explaining", 70 + int(20 * (n + 1) / max(1, len(targets))))
 
-    for s in segs:
-        s.pop("joint", None)
     progress("saving", 95)
     high, cur = [], None
     for s in segs:
@@ -202,8 +200,7 @@ def predict(video_path: str | Path, out_dir: str | Path,
     }
 
 
-NOISE_FP_NOTE = "실제 영상 212개 중 11%"
-JOINT_MIN_SCORE = 70  # 편집 흔적과 노이즈 변화가 같은 구간을 가리키면 최소 이 점수(실제 212개 중 동시 발생 0.5%)
+NOISE_FP_NOTE = "실제 영상 212개 중 13%"
 
 
 def _joint_ranges(traces, chg) -> list[dict]:
@@ -214,13 +211,27 @@ def _joint_ranges(traces, chg) -> list[dict]:
     return [r for r in traces.get("ranges") or [] if min(b, r["end_s"]) - max(a, r["start_s"]) > -1.0]
 
 
-def _apply_joint(segs, traces, chg):
-    for r in _joint_ranges(traces, chg):
-        for s in segs:
-            if s["score"] is not None and s["start_s"] < r["end_s"] - 1e-6 and s["end_s"] > r["start_s"] + 1e-6                     and s["score"] < JOINT_MIN_SCORE:
-                s["score"] = JOINT_MIN_SCORE
-                s["level"] = _level(JOINT_MIN_SCORE)
-                s["joint"] = True
+def _final_judgment(segs, raw, noise, traces):
+    """게이팅: B5c ≥ 60 구간은 B5c 점수 그대로, 미만 구간은 보조 판단 모델(ml.fusion, 로지스틱 회귀) 점수.
+    모델 원점수는 model_score에 남기고 raw_score·score는 최종 점수. 판단 모델 파일이 없으면 B5c 점수 그대로."""
+    from ml.fusion import gated, load_params, segment_features
+    p = load_params()
+    if p is None:
+        return None
+    X = segment_features(len(segs), np.array([np.nan if v is None else v for v in raw], np.float32), noise, traces)
+    final, use, contrib = gated(np.nan_to_num(raw, nan=100.0), X, p)
+    for k, s in enumerate(segs):
+        if s["raw_score"] is None or not use[k]:
+            continue
+        r = round(float(final[k]), 2)
+        s["raw_score"], s["score"] = r, int(r + 0.5)
+        s["level"] = _level(s["score"])
+        s["decided_by"] = "fusion"
+    return X, contrib, final
+
+
+def _in_joint(traces, chg, s) -> bool:
+    return any(s["start_s"] < r["end_s"] - 1e-6 and s["end_s"] > r["start_s"] + 1e-6 for r in _joint_ranges(traces, chg))
 
 
 def _in_noise(chg, s) -> bool:
@@ -267,19 +278,18 @@ def _heat_desc(hm: np.ndarray) -> dict | None:
     return {"where": where, "area": float(sel.mean()), "drop": float(pos.max())}
 
 
-def _details(s, segs, model_id, items, heat, traces, tr, noise=None) -> list[dict]:
+def _details(s, segs, model_id, items, heat, traces, tr, noise=None, fusion=None) -> list[dict]:
     """근거 화면에 보여 줄 항목별 설명."""
     out = []
     note = MODEL_NOTE.get(model_id.split("_")[0], "")
-    if s.pop("joint", False) or (s.get("raw_score") is not None and s["score"] > int(s["raw_score"] + 0.5)):
-        out.append({"title": "점수 결합 (모델 + 측정)",
-                    "text": f"모델 점수는 {s['raw_score']:.0f}점이지만, 서로 독립인 두 측정(편집 흔적, 노이즈 일관성)이 이 구간을 "
-                            f"동시에 가리켜 {JOINT_MIN_SCORE}점으로 올렸습니다. 실제 촬영 영상 212개에서 두 측정이 같은 구간에서 "
-                            "함께 나온 경우는 1개(0.5%)뿐이었습니다. 실제 촬영본의 앞·뒤·중간에 같은 장면의 AI 영상을 끼워 넣으면 "
-                            "모델이 장면 차이를 보지 못해 점수가 낮게 나올 수 있어, 이 규칙으로 보완합니다."})
+    if s.get("decided_by") == "fusion" and fusion is not None:
+        from ml.fusion import explain
+        X, contrib, final = fusion
+        k = int(s["id"][1:])
+        out.append({"title": "최종 판단 (보조 판단 모델)", "text": explain(X[k], contrib[k], final[k], s["model_score"])})
     out.append({"title": "점수 해석",
-                "text": f"{s['start_s']:.0f}~{s['end_s']:.0f}초 구간을 AI 생성 의심 {s['score']}점, "
-                        f"{LEVEL_KO.get(s['level'], s['level'])}으로 판정했습니다. 점수는 이 구간을 가운데 둔 2초(8프레임)를 "
+                "text": f"{s['start_s']:.0f}~{s['end_s']:.0f}초 구간을 모델이 AI 생성 의심 {int(s['model_score'] + 0.5)}점, "
+                        f"{LEVEL_KO.get(_level(int(s['model_score'] + 0.5)), '')}으로 판정했습니다. 점수는 이 구간을 가운데 둔 2초(8프레임)를 "
                         f"함께 보고 계산합니다. {note}"})
     if items:
         big = max(abs(i["delta_score"]) for i in items)
@@ -348,6 +358,11 @@ def _details(s, segs, model_id, items, heat, traces, tr, noise=None) -> list[dic
                             "수준이 크게 바뀌지 않는데, 실제 촬영본의 앞·뒤·중간에 AI 영상을 끼워 넣으면 그 부분은 생성기가 "
                             "노이즈를 새로 그리기 때문에 수준이 갑자기 달라집니다. 다만 조명이 바뀌거나 휴대폰이 자동으로 "
                             f"노이즈를 지우면 실제 영상에서도 생길 수 있어서({NOISE_FP_NOTE}) 참고 근거로만 봐 주세요."})
+    if _in_joint(traces, chg, s):
+        out.append({"title": "두 측정의 일치",
+                    "text": "서로 독립인 두 측정(편집 흔적, 노이즈 일관성)이 이 구간을 함께 가리킵니다. 실제 촬영 영상 212개에서 두 측정이 "
+                            "같은 구간에서 함께 나온 경우는 1개(0.5%)였습니다. 실제 촬영본에 같은 장면으로 이어지는 AI 영상을 끼워 넣으면 "
+                            "화면 생김새로 판단하는 모델 점수는 낮게 나올 수 있으므로, 모델 점수와 별도로 확인해 보세요."})
     elif noise is not None and noise.get("noise_per_s"):
         if not chg:
             out.append({"title": "노이즈 일관성 (참고)",

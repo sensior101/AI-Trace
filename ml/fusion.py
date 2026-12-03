@@ -94,21 +94,31 @@ def gated(model_score: np.ndarray, X: np.ndarray, p: dict) -> tuple[np.ndarray, 
     return np.where(use, f, model_score), use, contrib
 
 
+def _value_text(name: str, v: float) -> str:
+    """입력값을 사람이 읽는 단위로. 로그로 계산한 항목은 실제 배수로 되돌려 보여 준다."""
+    if name == "b5c":
+        return f"{v * 100:.0f}점"
+    if name == "noise_dev":   # |log(이 구간 노이즈 / 나머지 중앙값)|
+        return f"나머지와 {np.exp(v):.1f}배 차이"
+    if name == "dup_ratio":   # log(1+이 구간 반복) − log(1+나머지 평균 반복)
+        return f"나머지 구간 대비 약 {np.exp(v):.1f}배"
+    if name in ("noise_bnd", "trace_bnd"):
+        return f"{v:.1f}초" if v < CAP else f"{CAP:.0f}초 이상"
+    if name == "noise_sep":
+        return f"{v:.1f}"
+    if name == "dup_density":
+        return f"초당 {v:.0f}개"
+    return "예" if v else "아니요"
+
+
 def explain(x: np.ndarray, contrib: np.ndarray, final: float, model_score: float) -> str:
-    """구간 하나의 기여를 문장으로."""
+    """구간 하나의 항목별 기여를 문장으로. 기여 = 가중치 × 표준화한 입력값(로짓 단위)."""
     order = np.argsort(-np.abs(contrib))[:4]
-    parts = []
-    for i in order:
-        if abs(contrib[i]) < 0.05:
-            continue
-        name = FEATURES[i]
-        val = {"b5c": f"{x[i] * 100:.0f}점", "noise_dev": f"{np.exp(x[i]):.1f}배 차이", "noise_bnd": f"{x[i]:.1f}초",
-               "noise_sep": f"{x[i]:.1f}", "dup_density": f"초당 {x[i]:.0f}개", "dup_ratio": f"{x[i]:+.2f}",
-               "trace_bnd": f"{x[i]:.1f}초", "fps_conv": "예" if x[i] else "아니요"}[name]
-        parts.append(f"{FEATURE_KO[name]}({val}) {'올림' if contrib[i] > 0 else '내림'}")
-    return (f"B5c 모델 점수({model_score:.0f}점)가 60점 미만이라, 최종 점수는 보조 판단 모델(로지스틱 회귀)이 노이즈·반복 프레임 "
-            f"등의 측정 수치를 함께 보고 낸 {final:.0f}점입니다. B5c가 60점 이상인 구간은 B5c 점수를 그대로 씁니다. "
-            "영향이 큰 순서: " + (", ".join(parts) if parts else "뚜렷한 항목 없음") + ".")
+    parts = [f"{FEATURE_KO[FEATURES[i]]}({_value_text(FEATURES[i], float(x[i]))}) {'점수를 올림' if contrib[i] > 0 else '점수를 내림'}"
+             for i in order if abs(contrib[i]) >= 0.05]
+    return ("영향이 큰 순서: " + (", ".join(parts) if parts else "뚜렷한 항목 없음") + ". "
+            "각 항목의 영향은 학습된 가중치 × 입력값(학습 데이터 평균 대비)입니다. 가중치는 실제 영상과 AI를 이어 붙인 합성 영상으로 "
+            "학습했으며, 거리 항목은 학습 데이터의 특성상 경계에서 멀수록 점수를 올리는 쪽으로 학습됐습니다.")
 
 
 # ---------------- 학습 ----------------

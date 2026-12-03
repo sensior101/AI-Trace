@@ -23,10 +23,12 @@
     },
     "summary": {"type": "string"},
     "details": {
-      "description": "근거 항목별 설명(점수 해석·기여 프레임·히트맵 영역·주변 구간·편집 흔적). 없으면 이전 버전 결과",
+      "description": "근거 항목별 설명. group으로 최종 점수 경로 / B5c 근거 / 영상 측정을 구분한다. 없으면 이전 버전 결과",
       "type": "array",
       "items": {"type": "object", "required": ["title", "text"],
-                "properties": {"title": {"type": "string"}, "text": {"type": "string"}},
+                "properties": {"group": {"description": "final: 최종 점수가 정해진 경로 / model: B5c 점수의 근거 / measure: 영상 측정(편집 이상 징후)",
+                                         "enum": ["final", "model", "measure"]},
+                               "title": {"type": "string"}, "text": {"type": "string"}},
                 "additionalProperties": false}
     },
     "limitations": {"type": "array", "items": {"type": "string"}}

@@ -9,6 +9,8 @@ export interface Segment {
   end_s: number
   score: number | null
   raw_score: number | null
+  model_score?: number | null
+  decided_by?: 'model' | 'fusion'
   level: Level
   evidence_status: EvidenceStatus
 }
@@ -49,7 +51,7 @@ export interface Evidence {
   method: string
   frames: EvidenceFrame[]
   summary: string
-  details?: { title: string; text: string }[]
+  details?: { group?: 'final' | 'model' | 'measure'; title: string; text: string }[]
   limitations: string[]
 }
 

@@ -117,13 +117,14 @@ def predict(video_path: str | Path, out_dir: str | Path,
             segs.append({"id": f"s{k}", "start_s": round(a, 3), "end_s": round(b, 3), "score": s, "raw_score": r,
                          "level": _level(s), "evidence_status": "not_computed"})
 
+        _apply_joint(segs, traces, (noise or {}).get("change"))
         progress("explaining", 70)
         ev_dir = out_dir / "evidence"
         ev_dir.mkdir(parents=True, exist_ok=True)
         nchg = (noise or {}).get("change")
         targets = [s for s in segs if s["score"] is not None
                    and (s["score"] >= EVIDENCE_MIN_SCORE or _trace_for(traces, s)
-                        or (nchg and s["start_s"] >= nchg["at_s"] - 1e-6))]
+                        or _in_noise(nchg, s))]
         for n, s in enumerate(targets):
             k = int(s["id"][1:])
             tr = _trace_for(traces, s)
@@ -177,6 +178,8 @@ def predict(video_path: str | Path, out_dir: str | Path,
             (ev_dir / f"{s['id']}.json").write_text(json.dumps(ev, ensure_ascii=False), encoding="utf-8")
             progress("explaining", 70 + int(20 * (n + 1) / max(1, len(targets))))
 
+    for s in segs:
+        s.pop("joint", None)
     progress("saving", 95)
     high, cur = [], None
     for s in segs:
@@ -197,6 +200,34 @@ def predict(video_path: str | Path, out_dir: str | Path,
         "edit_traces": None if traces is None else {k: v for k, v in traces.items() if k != "per_second"},
         "noise_change": None if noise is None else noise.get("change"),
     }
+
+
+NOISE_FP_NOTE = "실제 영상 212개 중 11%"
+JOINT_MIN_SCORE = 70  # 편집 흔적과 노이즈 변화가 같은 구간을 가리키면 최소 이 점수(실제 212개 중 동시 발생 0.5%)
+
+
+def _joint_ranges(traces, chg) -> list[dict]:
+    """편집 흔적 구간 중 노이즈가 다른 구간과 겹치는 것(1초 여유). 위치는 더 정확한 편집 흔적 구간을 쓴다."""
+    if not traces or not chg or traces.get("whole_video_converted"):
+        return []
+    a, b = chg["at_s"], chg.get("end_s") or 1e9
+    return [r for r in traces.get("ranges") or [] if min(b, r["end_s"]) - max(a, r["start_s"]) > -1.0]
+
+
+def _apply_joint(segs, traces, chg):
+    for r in _joint_ranges(traces, chg):
+        for s in segs:
+            if s["score"] is not None and s["start_s"] < r["end_s"] - 1e-6 and s["end_s"] > r["start_s"] + 1e-6                     and s["score"] < JOINT_MIN_SCORE:
+                s["score"] = JOINT_MIN_SCORE
+                s["level"] = _level(JOINT_MIN_SCORE)
+                s["joint"] = True
+
+
+def _in_noise(chg, s) -> bool:
+    if not chg:
+        return False
+    end = chg.get("end_s")
+    return s["start_s"] >= chg["at_s"] - 1e-6 and (end is None or s["start_s"] < end - 1e-6)
 
 
 def _trace_for(traces: dict | None, seg: dict) -> dict | None:
@@ -240,6 +271,12 @@ def _details(s, segs, model_id, items, heat, traces, tr, noise=None) -> list[dic
     """근거 화면에 보여 줄 항목별 설명."""
     out = []
     note = MODEL_NOTE.get(model_id.split("_")[0], "")
+    if s.pop("joint", False) or (s.get("raw_score") is not None and s["score"] > int(s["raw_score"] + 0.5)):
+        out.append({"title": "점수 결합 (모델 + 측정)",
+                    "text": f"모델 점수는 {s['raw_score']:.0f}점이지만, 서로 독립인 두 측정(편집 흔적, 노이즈 일관성)이 이 구간을 "
+                            f"동시에 가리켜 {JOINT_MIN_SCORE}점으로 올렸습니다. 실제 촬영 영상 212개에서 두 측정이 같은 구간에서 "
+                            "함께 나온 경우는 1개(0.5%)뿐이었습니다. 실제 촬영본의 앞·뒤·중간에 같은 장면의 AI 영상을 끼워 넣으면 "
+                            "모델이 장면 차이를 보지 못해 점수가 낮게 나올 수 있어, 이 규칙으로 보완합니다."})
     out.append({"title": "점수 해석",
                 "text": f"{s['start_s']:.0f}~{s['end_s']:.0f}초 구간을 AI 생성 의심 {s['score']}점, "
                         f"{LEVEL_KO.get(s['level'], s['level'])}으로 판정했습니다. 점수는 이 구간을 가운데 둔 2초(8프레임)를 "
@@ -295,14 +332,22 @@ def _details(s, segs, model_id, items, heat, traces, tr, noise=None) -> list[dic
                         "text": "이 구간에서는 반복 프레임이 발견되지 않았습니다. 같은 프레임레이트로 만든 영상을 이어 붙였다면 "
                                 "이 방법으로는 경계가 드러나지 않습니다."})
     chg = (noise or {}).get("change")
-    if chg and s["start_s"] >= chg["at_s"] - 1e-6:
-        how = "매끈해졌습니다" if chg["ratio"] < 1 else "거칠어졌습니다"
+    if _in_noise(chg, s):
+        how = "매끈합니다" if chg["ratio"] < 1 else "거칩니다"
+        end = chg.get("end_s")
+        n_s = len(noise.get("noise_per_s") or [])
+        if chg["at_s"] <= 0:
+            where = f"영상 처음부터 {end:.0f}초까지"
+        elif end is None or end >= n_s:
+            where = f"{chg['at_s']:.0f}초부터 끝까지"
+        else:
+            where = f"{chg['at_s']:.0f}~{end:.0f}초"
         out.append({"title": "노이즈 일관성 (참고)",
-                    "text": f"{chg['at_s']:.0f}초부터 화면의 미세한 노이즈가 앞부분의 {chg['ratio']:.2f}배로 {how}"
-                            f"(앞 {chg['before']:.3f} → 뒤 {chg['after']:.3f}). 같은 카메라로 이어 찍은 영상은 노이즈 수준이 "
-                            "크게 바뀌지 않는데, 실제 촬영본 뒤에 AI로 연장한 부분은 생성기가 노이즈를 새로 그리기 때문에 "
-                            "수준이 갑자기 달라집니다. 다만 조명이 바뀌거나 휴대폰이 자동으로 노이즈를 지우면 실제 영상에서도 "
-                            "생길 수 있어서(실제 영상 172개 중 8%) 참고 근거로만 봐 주세요."})
+                    "text": f"{where} 화면의 미세한 노이즈가 영상의 나머지 부분보다 {chg['ratio']:.2f}배로 {how}"
+                            f"(나머지 {chg['before']:.3f} → 이 구간 {chg['after']:.3f}). 같은 카메라로 이어 찍은 영상은 노이즈 "
+                            "수준이 크게 바뀌지 않는데, 실제 촬영본의 앞·뒤·중간에 AI 영상을 끼워 넣으면 그 부분은 생성기가 "
+                            "노이즈를 새로 그리기 때문에 수준이 갑자기 달라집니다. 다만 조명이 바뀌거나 휴대폰이 자동으로 "
+                            f"노이즈를 지우면 실제 영상에서도 생길 수 있어서({NOISE_FP_NOTE}) 참고 근거로만 봐 주세요."})
     elif noise is not None and noise.get("noise_per_s"):
         if not chg:
             out.append({"title": "노이즈 일관성 (참고)",

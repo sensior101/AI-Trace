@@ -18,7 +18,8 @@ import cv2
 import numpy as np
 
 STEP_FPS = 10        # 초당 10프레임만 잰다
-MIN_SIDE_S = 2       # 경계 앞뒤 최소 길이(초)
+MIN_SIDE_S = 2       # 구간 밖(나머지) 최소 길이(초)
+MIN_INSIDE_S = 2     # 다른 구간 최소 길이(초)
 MIN_RATIO = 2.0      # 노이즈 수준이 2배 이상(또는 1/2 이하) 바뀌어야 표시
 MIN_SEP = 2.5        # 차이 / 구간 안 흔들림
 NOISE_FLOOR = 0.01
@@ -74,31 +75,45 @@ def per_second(path: str | Path) -> tuple[np.ndarray, float]:
     return sec, fps
 
 
-def detect(path: str | Path) -> dict:
-    sec, fps = per_second(path)
+def _score(inside: np.ndarray, outside: np.ndarray):
+    a, c = outside[~np.isnan(outside)], inside[~np.isnan(inside)]
+    if len(a) < MIN_SIDE_S or len(c) < MIN_INSIDE_S:
+        return None
+    diff = np.median(c) - np.median(a)
+    spread = max(np.median(np.abs(a - np.median(a))), np.median(np.abs(c - np.median(c))), 0.05)
+    return abs(diff) / spread, diff
+
+
+def detect_from(sec: np.ndarray) -> dict:
+    """1초 노이즈 → 가장 뚜렷한 '다른 구간' [at_s, end_s).
+    끝까지 이어지면(연장) end_s = 영상 끝, 처음부터면(앞 삽입) at_s = 0, 가운데면 중간 삽입.
+    구간 밖(나머지 영상)과 비교하므로 세 경우를 같은 기준으로 본다."""
     out = {"noise_per_s": [None if np.isnan(v) else round(float(v), 4) for v in sec], "change": None}
     lv = np.log(np.clip(sec, NOISE_FLOOR, None))  # 0.01 미만은 "노이즈 없음"으로 같게 본다
     n = len(lv)
     best = None
-    for b in range(MIN_SIDE_S, n - MIN_SIDE_S + 1):
-        a, c = lv[:b], lv[b:]
-        a, c = a[~np.isnan(a)], c[~np.isnan(c)]
-        if len(a) < MIN_SIDE_S or len(c) < MIN_SIDE_S:
-            continue
-        diff = np.median(c) - np.median(a)
-        spread = max(np.median(np.abs(a - np.median(a))), np.median(np.abs(c - np.median(c))), 0.05)
-        sep = abs(diff) / spread
-        if best is None or sep > best[1]:
-            best = (b, sep, diff)
+    for b1 in range(0, n):
+        for b2 in range(b1 + MIN_INSIDE_S, n + 1):
+            if b1 == 0 and b2 == n:
+                continue
+            r = _score(lv[b1:b2], np.concatenate([lv[:b1], lv[b2:]]))
+            if r and (best is None or r[0] > best[2]):
+                best = (b1, b2, r[0], r[1])
     if best:
-        b, sep, diff = best
+        b1, b2, sep, diff = best
         ratio = float(np.exp(diff))
-        out["best"] = {"at_s": b, "ratio": round(ratio, 3), "sep": round(float(sep), 2)}
+        out["best"] = {"at_s": b1, "end_s": b2, "ratio": round(ratio, 3), "sep": round(float(sep), 2)}
         if (ratio >= MIN_RATIO or ratio <= 1 / MIN_RATIO) and sep >= MIN_SEP:
-            out["change"] = {"at_s": float(b), "before": round(float(np.nanmedian(sec[:b])), 4),
-                             "after": round(float(np.nanmedian(sec[b:])), 4), "ratio": round(ratio, 3),
+            rest = np.concatenate([sec[:b1], sec[b2:]])
+            out["change"] = {"at_s": float(b1), "end_s": float(b2), "before": round(float(np.nanmedian(rest)), 4),
+                             "after": round(float(np.nanmedian(sec[b1:b2])), 4), "ratio": round(ratio, 3),
                              "sep": round(float(sep), 2)}
     return out
+
+
+def detect(path: str | Path) -> dict:
+    sec, _ = per_second(path)
+    return detect_from(sec)
 
 
 if __name__ == "__main__":

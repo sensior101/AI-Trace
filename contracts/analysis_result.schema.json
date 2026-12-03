@@ -37,9 +37,9 @@
       "additionalProperties": false
     },
     "noise_change": {
-      "description": "영상 내부 노이즈 수준이 바뀌는 지점(참고 근거, ml/consistency.py). 없으면 null",
+      "description": "영상 내부에서 노이즈 수준이 나머지와 다른 구간 [at_s, end_s)(참고 근거, ml/consistency.py). 없으면 null",
       "type": ["object", "null"],
-      "properties": {"at_s": {"type": "number"}, "before": {"type": "number"}, "after": {"type": "number"},
+      "properties": {"at_s": {"type": "number"}, "end_s": {"type": ["number", "null"]}, "before": {"type": "number"}, "after": {"type": "number"},
                      "ratio": {"type": "number"}, "sep": {"type": "number"}},
       "additionalProperties": false
     }

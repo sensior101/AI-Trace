@@ -25,18 +25,43 @@ function initialPhase(): Phase {
 function Logo() {
   return (
     <svg className="brand-mark" width="44" height="44" viewBox="0 0 64 64" fill="none" aria-hidden>
-      <path d="M43 12V9c0-2-2-3-4-2L9 17c-2 1-3 2-3 4v27c0 2 2 3 4 2l3-1" stroke="#eeeef0" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M53 19v-3c0-2-2-3-4-2L19 24c-2 1-3 2-3 4v27c0 2 2 3 4 2l3-1" stroke="#eeeef0" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+      <path className="brand-layer brand-layer-back" d="M43 12V9c0-2-2-3-4-2L9 17c-2 1-3 2-3 4v27c0 2 2 3 4 2l3-1" stroke="#eeeef0" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+      <path className="brand-layer brand-layer-middle" d="M53 19v-3c0-2-2-3-4-2L19 24c-2 1-3 2-3 4v27c0 2 2 3 4 2l3-1" stroke="#eeeef0" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+      <g className="brand-layer brand-layer-front">
       <path d="m30 31 27-10c2-1 3 0 3 2v24c0 2-1 3-3 4L30 61c-2 1-3 0-3-2V35c0-2 1-3 3-4Z" stroke="#f0524f" strokeWidth="2.5" strokeLinejoin="round" />
       <path d="m40 35 10 4-10 10Z" fill="#f5f5f7" />
+      </g>
     </svg>
   )
+}
+
+function CountUp({ value, decimals = 0, format }: { value: number; decimals?: number; format?: 'time' | 'count' }) {
+  const [shown, setShown] = useState(0)
+  useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setShown(value)
+      return
+    }
+    const started = performance.now()
+    let frameId = 0
+    const update = (now: number) => {
+      const progress = Math.min(1, (now - started) / 750)
+      setShown(value * (1 - Math.pow(1 - progress, 3)))
+      if (progress < 1) frameId = requestAnimationFrame(update)
+    }
+    frameId = requestAnimationFrame(update)
+    return () => cancelAnimationFrame(frameId)
+  }, [value])
+  const formatValue = (amount: number) => format === 'time' ? fmtTime(amount).padStart(7, '0') : format === 'count' ? amount.toFixed(0).padStart(2, '0') : amount.toFixed(decimals)
+  return <span aria-label={formatValue(value)}>{formatValue(shown)}</span>
 }
 
 export default function App() {
   const [phase, setPhase] = useState<Phase>(initialPhase)
   const [selected, setSelected] = useState<Segment | null>(null)
   const [time, setTime] = useState(0)
+  const [playing, setPlaying] = useState(false)
+  const [muted, setMuted] = useState(false)
   const [drag, setDrag] = useState(false)
   const [revealed, setRevealed] = useState(false)
   const [displayPct, setDisplayPct] = useState(0)
@@ -111,39 +136,62 @@ export default function App() {
     return () => window.clearTimeout(timer)
   }, [phase, displayPct])
 
-  // 재생 위치를 부드럽게 따라간다
   const isDone = phase.kind === 'done'
   useEffect(() => {
     if (!isDone) return
+    const video = videoRef.current
+    if (!video) return
     let raf = 0
-    const loop = () => {
-      const v = videoRef.current
-      if (v) setTime(v.currentTime)
-      raf = requestAnimationFrame(loop)
+    const sync = () => setTime(video.currentTime)
+    const fallback = () => {
+      sync()
+      raf = requestAnimationFrame(fallback)
     }
-    raf = requestAnimationFrame(loop)
-    return () => cancelAnimationFrame(raf)
+    const events = ['loadedmetadata', 'seeking', 'seeked', 'timeupdate', 'ratechange', 'pause', 'ended']
+    events.forEach((event) => video.addEventListener(event, sync))
+    sync()
+    raf = requestAnimationFrame(fallback)
+    return () => {
+      cancelAnimationFrame(raf)
+      events.forEach((event) => video.removeEventListener(event, sync))
+    }
   }, [isDone])
 
   const seek = (t: number) => {
-    const v = videoRef.current
-    if (v) v.currentTime = t
+    const video = videoRef.current
+    if (!video) return
+    video.currentTime = Math.max(0, Math.min(video.duration || t, t))
+    setTime(video.currentTime)
   }
 
-  const select = (s: Segment) => {
+  const select = (s: Segment, at = s.start_s + 0.001) => {
     setSelected(s)
-    seek(s.start_s + 0.001)
+    seek(at)
+  }
+
+  const togglePlayback = () => {
+    const video = videoRef.current
+    if (!video) return
+    if (video.paused) void video.play().catch(() => setPlaying(false))
+    else video.pause()
   }
 
   const result = phase.kind === 'done' ? phase.result : null
+  const playbackSegment = playing && result
+    ? result.segments.find((segment) => time >= segment.start_s && time < segment.end_s)
+      ?? (time >= result.duration_s ? result.segments[result.segments.length - 1] : null)
+    : null
+  const activeSegment = playbackSegment ?? selected
+  useEffect(() => {
+    if (playbackSegment) setSelected(playbackSegment)
+  }, [playbackSegment])
+
   const stats = useMemo(() => {
     if (!result) return null
     const scored = result.segments.filter((s) => s.score !== null)
     const highSec = result.high_ranges.reduce((a, r) => a + (r.end_s - r.start_s), 0)
     const peak = scored.reduce<Segment | null>((b, s) => (b === null || (s.score ?? 0) > (b.score ?? 0) ? s : b), null)
-    const counts = { low: 0, uncertain: 0, elevated: 0, high: 0, unknown: 0 }
-    result.segments.forEach((s) => counts[s.level]++)
-    return { highSec, highPct: (highSec / result.duration_s) * 100, peak, counts }
+    return { highSec, peak }
   }, [result])
 
   const exportJson = async () => {
@@ -191,10 +239,10 @@ export default function App() {
   return (
     <div className="app">
       <header className="top">
-        <div className="brand">
+        <a className="brand" href="/" aria-label="AI-Trace 홈으로">
           <Logo />
-          <span className="logo">AI<span className="brand-dash">-</span>Trace</span>
-        </div>
+          <span className="logo"><span>AI</span><span className="brand-dash">-</span><span>Trace</span></span>
+        </a>
         {(phase.kind === 'idle' || phase.kind === 'failed') && (
           <nav className="landing-nav" aria-label="페이지 섹션">
             <a href="#about">About</a>
@@ -209,11 +257,6 @@ export default function App() {
             <span className="filename" title={phase.name}>
               {phase.name}
             </span>
-          )}
-          {phase.kind !== 'idle' && (
-            <button className="btn" disabled={busy} onClick={() => inputRef.current?.click()}>
-              다른 영상 분석
-            </button>
           )}
           <input
             ref={inputRef}
@@ -240,7 +283,10 @@ export default function App() {
           <section className="hero" aria-hidden={!revealed}>
             <h1 className="hero-title">AI-Trace</h1>
             <p className="hero-sub">
-              영상 속 <em>AI로 만든 구간</em>을 추적합니다.
+              영상 속 <em>AI 생성 흔적</em>을 추적합니다.
+            </p>
+            <p className="hero-description">
+              시각적·시간적 특징을 분석하여 의심 구간과 판단 근거를 제공합니다.
             </p>
           </section>
           <section className="dash-wrap" inert={!revealed}>
@@ -290,7 +336,7 @@ export default function App() {
               </div>
               <div className="dash-ghost" aria-hidden>
                 {Array.from({ length: 24 }, (_, i) => (
-                  <i key={i} style={{ animationDelay: `${(i % 8) * 0.18}s` }} />
+                  <i key={i} style={{ animationDelay: `${(i % 8) * 0.18}s`, background: LEVEL_INFO[i < 5 || i >= 20 ? 'low' : i < 8 ? 'uncertain' : i < 16 ? 'high' : 'elevated'].color }} />
                 ))}
               </div>
             </div>
@@ -350,87 +396,79 @@ export default function App() {
 
       {phase.kind === 'done' && stats && (
         <main className="result">
-          <section className="left">
+          <section className="result-stats" aria-label="분석 요약">
+            <article className="stat-board stat-primary">
+              <p>최고 AI 생성 의심 점수</p>
+              <strong style={{ color: stats.peak ? LEVEL_INFO[stats.peak.level].color : LEVEL_INFO.unknown.color }}>
+                {stats.peak ? <CountUp value={stats.peak.score ?? 0} /> : '—'}<small> / 100</small>
+              </strong>
+              <span className="stat-level" style={{ color: stats.peak ? LEVEL_INFO[stats.peak.level].color : LEVEL_INFO.unknown.color }}>{LEVEL_INFO[stats.peak?.level ?? 'unknown'].label}</span>
+            </article>
+            <article className="stat-board">
+              <p>영상 길이</p><strong><CountUp value={phase.result.duration_s} decimals={1} format="time" /></strong>
+            </article>
+            <article className="stat-board">
+              <p>높음 구간</p><strong><CountUp value={stats.highSec} decimals={1} /><small>s</small></strong>
+            </article>
+            <article className={`stat-board${phase.result.edit_traces?.ranges.length ? ' stat-trace' : ''}`}>
+              <p>편집 흔적</p>
+              {phase.result.edit_traces?.ranges.length ? (
+                <>
+                  <strong>{phase.result.edit_traces.ranges.map((r) => `${r.start_s.toFixed(0)}~${r.end_s.toFixed(0)}초`).join(', ')}</strong>
+                  <span className="stat-level">다른 영상을 이어 붙인 흔적</span>
+                </>
+              ) : phase.result.edit_traces?.whole_video_converted ? (
+                <>
+                  <strong>전체</strong>
+                  <span className="stat-level">영상 전체 fps 변환</span>
+                </>
+              ) : (
+                <strong>{phase.result.edit_traces ? '없음' : '—'}</strong>
+              )}
+            </article>
+          </section>
+          <section className="card media-board">
             <div className="player">
-              <video ref={videoRef} src={phase.result.video_url} controls preload="auto" />
+              <video ref={videoRef} src={phase.result.video_url} playsInline preload="auto"
+                onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onEnded={() => setPlaying(false)}
+                onVolumeChange={() => setMuted(videoRef.current?.muted ?? false)} onClick={togglePlayback} />
+            </div>
+            <div className="playback-controls">
+              <button className="playback-button" onClick={togglePlayback} aria-label={playing ? '일시정지' : '재생'}>
+                <svg viewBox="0 0 24 24" aria-hidden>{playing ? <path d="M7 5h4v14H7zm6 0h4v14h-4z" /> : <path d="m8 5 11 7-11 7z" />}</svg>
+              </button>
+              <span className="playback-time">{fmtTime(time)} / {fmtTime(phase.result.duration_s)}</span>
+              <button className="playback-button playback-mute" aria-label={muted ? '음소거 해제' : '음소거'} aria-pressed={muted} onClick={() => { if (videoRef.current) videoRef.current.muted = !videoRef.current.muted }}>
+                <svg viewBox="0 0 24 24" aria-hidden><path d="M4 9h4l5-4v14l-5-4H4z" />{muted ? <path d="m17 9 5 6m0-6-5 6" fill="none" stroke="currentColor" strokeWidth="2" /> : <path d="M16 8q6 4 0 8m3-11q9 7 0 14" fill="none" stroke="currentColor" strokeWidth="1.5" />}</svg>
+              </button>
+              <button className="playback-button" aria-label="전체화면" onClick={() => {
+                const board = videoRef.current?.closest('.media-board')
+                if (document.fullscreenElement) void document.exitFullscreen()
+                else if (board) void board.requestFullscreen()
+              }}>
+                <svg viewBox="0 0 24 24" fill="none" aria-hidden><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5" fill="none" stroke="currentColor" strokeWidth="2" /></svg>
+              </button>
             </div>
             <Timeline
               segments={phase.result.segments}
               duration={phase.result.duration_s}
               threshold={phase.result.threshold}
               currentTime={time}
-              selectedId={selected?.id ?? null}
+              selectedId={activeSegment?.id ?? null}
               onSelect={select}
+              traces={phase.result.edit_traces?.ranges ?? []}
             />
-            {phase.result.warnings.length > 0 && (
-              <ul className="warnings">
-                {phase.result.warnings.map((w) => (
-                  <li key={w}>{w}</li>
-                ))}
-              </ul>
-            )}
+            {phase.result.warnings.length > 0 && <ul className="warnings">{phase.result.warnings.map((warning) => <li key={warning}>{warning}</li>)}</ul>}
           </section>
           <aside className="right">
-            <section className="card summary">
-              <div className="summary-top">
-                <div>
-                  <p className="label">80점 이상 구간</p>
-                  <p className="big">
-                    {stats.highSec.toFixed(0)}
-                    <small>초</small>
-                    <span className="of">/ {phase.result.duration_s.toFixed(1)}초 ({stats.highPct.toFixed(0)}%)</span>
-                  </p>
-                </div>
-                {stats.peak && (
-                  <button className="peak" onClick={() => select(stats.peak!)} title="최고 점수 구간으로 이동">
-                    <span className="label">최고 점수</span>
-                    <span className="peak-score" style={{ color: LEVEL_INFO[stats.peak.level].color }}>
-                      {stats.peak.score}
-                    </span>
-                    <span className="muted">{fmtTime(stats.peak.start_s)}</span>
-                  </button>
-                )}
-              </div>
-              <div className="dist" aria-label="등급별 구간 비율">
-                {(['low', 'uncertain', 'elevated', 'high', 'unknown'] as const).map((l) =>
-                  stats.counts[l] ? (
-                    <i
-                      key={l}
-                      style={{ flex: stats.counts[l], background: LEVEL_INFO[l].color }}
-                      title={`${LEVEL_INFO[l].label} ${stats.counts[l]}구간`}
-                    />
-                  ) : null,
-                )}
-              </div>
-              {phase.result.high_ranges.length > 0 ? (
-                <div className="chips">
-                  {phase.result.high_ranges.map((r) => (
-                    <button
-                      key={r.start_s}
-                      className="chip"
-                      onClick={() => {
-                        const s = phase.result.segments.find((x) => x.start_s >= r.start_s - 1e-6)
-                        if (s) select(s)
-                      }}
-                    >
-                      {fmtTime(r.start_s)}–{fmtTime(r.end_s)}
-                    </button>
-                  ))}
-                </div>
-              ) : (
-                <p className="muted small">80점 이상 구간이 없습니다.</p>
-              )}
-              <p className="meta">
-                모델 {phase.result.model_version} · 구간 {phase.result.segments.length}개 · 재생 {fmtTime(time)}
-              </p>
-            </section>
-            <EvidencePanel jobId={phase.jobId} segment={selected} onSeek={seek} />
+            <EvidencePanel jobId={phase.jobId} segment={activeSegment} onSeek={seek} />
+            <button className="btn result-another" onClick={() => inputRef.current?.click()}>다른 영상 분석</button>
           </aside>
         </main>
       )}
 
       <footer className="bottom">
-        <span>의심 점수는 진위를 증명하지 않으며, 낮은 점수가 실제 촬영을 보장하지 않습니다.</span>
+        <span>점수는 AI 생성 가능성에 대한 추정치이며, 최종 판단의 근거로 단독 사용할 수 없습니다.</span>
         {phase.kind === 'done' && (
           <span className="footer-actions">
             <button className="btn ghost" onClick={exportJson}>

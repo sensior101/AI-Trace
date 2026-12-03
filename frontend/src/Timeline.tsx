@@ -8,17 +8,18 @@ interface Props {
   threshold: number
   currentTime: number
   selectedId: string | null
-  onSelect: (seg: Segment) => void
+  onSelect: (seg: Segment, time?: number) => void
+  traces?: { start_s: number; end_s: number }[]
 }
 
 const W = 1000 // viewBox 가로 (화면 폭에 맞춰 늘어난다)
 const CHART_H = 96
 const STRIP_Y = CHART_H + 10
-const STRIP_H = 34
+const STRIP_H = 64
 const AXIS_H = 20
 const H = STRIP_Y + STRIP_H + AXIS_H
 
-export function Timeline({ segments, duration, threshold, currentTime, selectedId, onSelect }: Props) {
+export function Timeline({ segments, duration, threshold, currentTime, selectedId, onSelect, traces = [] }: Props) {
   const [hover, setHover] = useState<Segment | null>(null)
   const [hoverX, setHoverX] = useState(0)
   const wrapRef = useRef<HTMLDivElement>(null)
@@ -42,7 +43,9 @@ export function Timeline({ segments, duration, threshold, currentTime, selectedI
         flush()
         continue
       }
+      if (!pts.length && s.start_s <= 1e-6) pts.push([0, y(0)])
       pts.push([x((s.start_s + s.end_s) / 2), y(s.raw_score)])
+      if (s.end_s >= duration - 1e-6) pts.push([W, y(0)])
     }
     flush()
     return out
@@ -69,6 +72,8 @@ export function Timeline({ segments, duration, threshold, currentTime, selectedI
     return t
   }, [duration])
 
+  const barWidth = (segment: Segment) => Math.max(1, x(segment.end_s) - x(segment.start_s) - Math.min(7, W / segments.length * 0.22))
+  const barHeight = (segment: Segment) => segment.score === null ? 10 : 8 + segment.score / 100 * (STRIP_H - 8)
   const selIdx = segments.findIndex((s) => s.id === selectedId)
   const onKey = (e: React.KeyboardEvent) => {
     if (!segments.length) return
@@ -87,14 +92,21 @@ export function Timeline({ segments, duration, threshold, currentTime, selectedI
     if (r) setHoverX(e.clientX - r.left)
   }
 
+  const scrub = (event: React.PointerEvent<SVGSVGElement>) => {
+    const bounds = event.currentTarget.getBoundingClientRect()
+    const at = Math.max(0, Math.min(duration, (event.clientX - bounds.left) / bounds.width * duration))
+    const segment = segments.find((item) => at >= item.start_s && at < item.end_s) ?? segments[segments.length - 1]
+    if (segment) onSelect(segment, at)
+  }
+
   const shown = hover ?? (selIdx >= 0 ? segments[selIdx] : null)
 
   return (
-    <div className="card timeline" ref={wrapRef}>
+    <div className="timeline" ref={wrapRef}>
       <div className="timeline-head">
         <div>
           <span className="timeline-title">구간별 AI 생성 의심 점수</span>
-          <span className="timeline-hint">칸을 누르면 그 시점으로 이동 · ←/→ 키</span>
+          <span className="timeline-hint">구간을 선택하여 자세한 분석 결과를 확인하세요.</span>
         </div>
         <span className="timeline-readout" aria-live="polite">
           {shown ? (
@@ -119,6 +131,17 @@ export function Timeline({ segments, duration, threshold, currentTime, selectedI
         aria-label="구간별 점수 타임라인"
         tabIndex={0}
         onKeyDown={onKey}
+        onPointerDown={(event) => {
+          if (event.button !== 0) return
+          event.preventDefault()
+          event.currentTarget.focus()
+          event.currentTarget.setPointerCapture(event.pointerId)
+          scrub(event)
+        }}
+        onPointerMove={(event) => { if (event.currentTarget.hasPointerCapture(event.pointerId)) scrub(event) }}
+        onPointerUp={(event) => {
+          if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId)
+        }}
         onMouseLeave={() => setHover(null)}
       >
         <defs>
@@ -127,14 +150,21 @@ export function Timeline({ segments, duration, threshold, currentTime, selectedI
             <line x1="0" y1="0" x2="0" y2="6" stroke="#2a2f38" strokeWidth="3" />
           </pattern>
           <linearGradient id="area" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#f0524f" stopOpacity="0.28" />
-            <stop offset="100%" stopColor="#f0524f" stopOpacity="0" />
+            <stop offset="0%" stopColor={LEVEL_INFO.high.color} stopOpacity="0.28" />
+            <stop offset="100%" stopColor={LEVEL_INFO.high.color} stopOpacity="0" />
           </linearGradient>
         </defs>
 
         {/* 임계값 이상 구간 배경 */}
         {highRuns.map(([a, b]) => (
           <rect key={a} x={x(a)} y={0} width={x(b) - x(a)} height={CHART_H} fill="rgba(240,82,79,.07)" />
+        ))}
+        {/* 편집 흔적(반복 프레임) 구간 */}
+        {traces.map((r) => (
+          <g key={`tr${r.start_s}`} pointerEvents="none">
+            <rect x={x(r.start_s)} y={0} width={x(Math.min(r.end_s, duration)) - x(r.start_s)} height={CHART_H} fill="rgba(167,139,250,.13)" />
+            <rect x={x(r.start_s)} y={0} width={x(Math.min(r.end_s, duration)) - x(r.start_s)} height={4} fill="#a78bfa" />
+          </g>
         ))}
         {[30, 60].map((v) => (
           <line key={v} x1="0" x2={W} y1={y(v)} y2={y(v)} stroke="#262e3b" strokeDasharray="2 5" vectorEffect="non-scaling-stroke" />
@@ -144,7 +174,7 @@ export function Timeline({ segments, duration, threshold, currentTime, selectedI
           x2={W}
           y1={y(threshold)}
           y2={y(threshold)}
-          stroke="#f0524f"
+          stroke={LEVEL_INFO.high.color}
           strokeWidth="1.2"
           strokeDasharray="6 4"
           vectorEffect="non-scaling-stroke"
@@ -163,39 +193,37 @@ export function Timeline({ segments, duration, threshold, currentTime, selectedI
             <g key={s.id} role="option" aria-selected={sel} aria-label={`${fmtTime(s.start_s)} ${s.score ?? '분석 불가'}`}>
               <rect
                 x={x(s.start_s) + 0.6}
-                y={STRIP_Y}
-                width={Math.max(1, x(s.end_s) - x(s.start_s) - 1.2)}
-                height={STRIP_H}
-                rx={1.5}
+                y={STRIP_Y + STRIP_H - barHeight(s)}
+                width={barWidth(s)}
+                height={barHeight(s)}
+                rx={3}
                 fill={s.level === 'unknown' ? 'url(#hatch)' : LEVEL_INFO[s.level].color}
-                opacity={selectedId && !sel ? 0.55 : 1}
+                opacity={selectedId && !sel ? 0.82 : 1}
                 className="cell"
                 onMouseMove={(e) => enter(s, e)}
-                onClick={() => onSelect(s)}
               />
               <rect
                 x={x(s.start_s)}
                 y={0}
                 width={x(s.end_s) - x(s.start_s)}
-                height={CHART_H}
+                height={STRIP_Y + STRIP_H}
                 fill="transparent"
                 className="cell"
                 onMouseMove={(e) => enter(s, e)}
-                onClick={() => onSelect(s)}
               />
             </g>
           )
         })}
         {selIdx >= 0 && (
           <rect
-            x={x(segments[selIdx].start_s)}
-            y={STRIP_Y - 4}
-            width={x(segments[selIdx].end_s) - x(segments[selIdx].start_s)}
-            height={STRIP_H + 8}
+            x={x(segments[selIdx].start_s) + 0.6}
+            y={STRIP_Y + STRIP_H - barHeight(segments[selIdx])}
+            width={barWidth(segments[selIdx])}
+            height={barHeight(segments[selIdx])}
             fill="none"
             stroke="#ffffff"
             strokeWidth="2"
-            rx={2}
+            rx={3}
             vectorEffect="non-scaling-stroke"
             pointerEvents="none"
           />
@@ -203,6 +231,7 @@ export function Timeline({ segments, duration, threshold, currentTime, selectedI
 
         {/* 재생 위치 */}
         <line
+          className="playhead"
           x1={x(currentTime)}
           x2={x(currentTime)}
           y1={0}
@@ -241,8 +270,14 @@ export function Timeline({ segments, duration, threshold, currentTime, selectedI
             <small>{LEVEL_INFO[l].range}</small>
           </span>
         ))}
+        {traces.length > 0 && (
+          <span className="legend-item">
+            <i style={{ background: '#a78bfa' }} />
+            편집 흔적
+          </span>
+        )}
         <span className="legend-item">
-          <i className="dash" />
+          <i className="threshold-key" style={{ borderColor: LEVEL_INFO.high.color }} />
           {threshold}점 기준
         </span>
       </div>

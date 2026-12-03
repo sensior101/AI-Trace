@@ -127,7 +127,7 @@ export function LandingSections() {
               return <i key={index} aria-hidden className={initialClass} style={{
                 height: `${height / 72 * 100}%`,
                 animationDelay: `${index * 0.018}s`,
-                backgroundColor: lit ? color : undefined,
+                backgroundColor: lit ? color : initialClass ? LEVEL_INFO[index === 19 ? 'high' : 'elevated'].color : undefined,
                 boxShadow: lit ? `0 0 22px ${color}66` : undefined,
                 transform: lit ? `scaleY(${index === activeBar ? 1.14 : 1.06})` : undefined,
               }} />

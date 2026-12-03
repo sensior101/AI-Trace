@@ -2,10 +2,10 @@ import type { Level } from './api'
 
 // 점수 구간과 색의 의미는 고정: 0–29 낮음 / 30–59 불확실 / 60–79 주의 / 80–100 높음 / 분석 불가
 export const LEVEL_INFO: Record<Level, { label: string; color: string; soft: string; range: string }> = {
-  low: { label: '낮음', color: '#34b27b', soft: 'rgba(52,178,123,.14)', range: '0–29' },
-  uncertain: { label: '불확실', color: '#e0b43a', soft: 'rgba(224,180,58,.14)', range: '30–59' },
-  elevated: { label: '주의', color: '#f08a3c', soft: 'rgba(240,138,60,.14)', range: '60–79' },
-  high: { label: '높음', color: '#f0524f', soft: 'rgba(240,82,79,.16)', range: '80–100' },
+  low: { label: '낮음', color: '#529b7a', soft: 'rgba(82,155,122,.14)', range: '0–29' },
+  uncertain: { label: '불확실', color: '#b5a269', soft: 'rgba(181,162,105,.14)', range: '30–59' },
+  elevated: { label: '주의', color: '#cb896a', soft: 'rgba(203,137,106,.14)', range: '60–79' },
+  high: { label: '높음', color: '#e06869', soft: 'rgba(224,104,105,.16)', range: '80–100' },
   unknown: { label: '분석 불가', color: '#5f6673', soft: 'rgba(95,102,115,.18)', range: '—' },
 }
 

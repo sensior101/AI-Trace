@@ -26,6 +26,14 @@ export interface AnalysisResult {
   segments: Segment[]
   high_ranges: { start_s: number; end_s: number }[]
   warnings: string[]
+  edit_traces?: EditTraces | null
+}
+
+export interface EditTraces {
+  native_fps: number
+  ranges: { start_s: number; end_s: number; dups_per_s: number; outside_per_s: number }[]
+  whole_video_converted: boolean
+  whole_dups_per_s: number | null
 }
 
 export interface EvidenceFrame {
@@ -41,6 +49,7 @@ export interface Evidence {
   method: string
   frames: EvidenceFrame[]
   summary: string
+  details?: { title: string; text: string }[]
   limitations: string[]
 }
 

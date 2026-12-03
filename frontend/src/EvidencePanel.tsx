@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Evidence, Segment } from './api'
 import { assetUrl, getEvidence } from './api'
 import { LEVEL_INFO, fmtTime } from './levels'
@@ -35,33 +35,45 @@ function ScoreRing({ score, color }: { score: number | null; color: string }) {
 }
 
 export function EvidencePanel({ jobId, segment, onSeek }: Props) {
-  const [ev, setEv] = useState<Evidence | null>(null)
-  const [err, setErr] = useState<string | null>(null)
-  const [loading, setLoading] = useState(false)
+  const cacheRef = useRef(new Map<string, Evidence>())
+  const [response, setResponse] = useState<{ key: string; evidence: Evidence | null; error: string | null } | null>(null)
   const [heat, setHeat] = useState(true)
+  const segmentId = segment?.id
+  const evidenceStatus = segment?.evidence_status
+  const key = `${jobId}:${segmentId ?? ''}`
+  const notComputed = evidenceStatus === 'not_computed'
+  const ev: Evidence | null = notComputed && segmentId ? {
+    segment_id: segmentId,
+    evidence_status: 'unavailable',
+    method: 'frame_mask',
+    frames: [],
+    summary: '이 구간은 점수가 낮아 근거를 계산하지 않았습니다.',
+    limitations: [],
+  } : cacheRef.current.get(key) ?? (response?.key === key ? response.evidence : null)
+  const err = notComputed ? null : response?.key === key ? response.error : null
+  const loading = Boolean(segmentId && !ev && !err)
 
   useEffect(() => {
-    setEv(null)
-    setErr(null)
-    if (!segment) return
+    if (!segmentId || evidenceStatus === 'not_computed' || cacheRef.current.has(key)) return
     let alive = true
-    setLoading(true)
-    getEvidence(jobId, segment.id)
-      .then((e) => alive && setEv(e))
-      .catch((e: Error) => alive && setErr(e.message))
-      .finally(() => alive && setLoading(false))
-    return () => {
-      alive = false
-    }
-  }, [jobId, segment])
+    getEvidence(jobId, segmentId)
+      .then((evidence) => {
+        cacheRef.current.set(key, evidence)
+        if (alive) setResponse({ key, evidence, error: null })
+      })
+      .catch((error: Error) => {
+        if (alive) setResponse({ key, evidence: null, error: error.message })
+      })
+    return () => { alive = false }
+  }, [jobId, segmentId, evidenceStatus, key])
 
   if (!segment) {
     return (
       <section className="card evidence empty">
-        <p className="label">근거</p>
+        <h2 className="evidence-heading">모델 판단 근거</h2>
         <p className="empty-title">구간을 선택하세요</p>
         <p className="muted">
-          타임라인의 칸이나 위의 빨간 구간을 누르면, 그 구간 점수에 기여한 프레임과 영역을 측정한 결과가 여기에 나옵니다.
+          타임라인의 칸을 누르면, 그 구간 점수에 기여한 프레임과 영역을 측정한 결과가 여기에 나옵니다.
         </p>
       </section>
     )
@@ -73,6 +85,7 @@ export function EvidencePanel({ jobId, segment, onSeek }: Props) {
 
   return (
     <section className="card evidence">
+      <h2 className="evidence-heading">모델 판단 근거</h2>
       <div className="ev-head">
         <ScoreRing score={segment.score} color={info.color} />
         <div className="ev-title">
@@ -98,7 +111,7 @@ export function EvidencePanel({ jobId, segment, onSeek }: Props) {
 
       {ev && ev.evidence_status === 'ready' && (
         <>
-          <p className="summary">{ev.summary}</p>
+          {ev.frames.length > 0 && (<>
           <div className="ev-sub">
             <p className="label">기여 프레임 {ev.frames.length}개</p>
             {hasHeat && (
@@ -142,6 +155,18 @@ export function EvidencePanel({ jobId, segment, onSeek }: Props) {
               </li>
             ))}
           </ul>
+          </>)}
+          <p className="summary" style={{ marginTop: 14 }}>{ev.summary}</p>
+          {ev.details && ev.details.length > 0 && (
+            <dl className="ev-details">
+              {ev.details.map((d) => (
+                <div key={d.title} className="ev-detail">
+                  <dt>{d.title}</dt>
+                  <dd>{d.text}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
           {ev.limitations.length > 0 && (
             <ul className="limitations">
               {ev.limitations.map((l) => (
@@ -149,7 +174,10 @@ export function EvidencePanel({ jobId, segment, onSeek }: Props) {
               ))}
             </ul>
           )}
-          <p className="method muted">방법: {ev.method === 'frame_mask' ? '프레임 마스킹' : '프레임 마스킹 + 패치 가림'}</p>
+          <p className="method muted">
+            방법: {ev.method === 'frame_mask' ? '프레임 마스킹' : ev.method === 'edit_trace' ? '편집 흔적(반복 프레임)' : '프레임 마스킹 + 패치 가림'}
+            {ev.details?.some((d) => d.title === '편집 흔적') && ev.method !== 'edit_trace' ? ' + 편집 흔적(반복 프레임)' : ''}
+          </p>
         </>
       )}
     </section>

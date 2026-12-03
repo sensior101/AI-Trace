@@ -1,11 +1,11 @@
-"""실패 사례 후보를 자동으로 골라 그림과 함께 reports/failures/ 에 쓴다 (T12).
+"""실패 사례 후보를 자동으로 골라 그림과 함께 reports/results/failures/ 에 쓴다 (T12).
 
 고르는 기준 (테스트 CRF 18, 배포 모델):
   1) 영상별 tIoU가 가장 낮은 일반 혼합 영상
   2) C1(실제+실제)에서 오탐이 가장 많은 영상 — 장면 전환 지름길 의심
   3) 검출률이 가장 낮은 생성기의 AI 구간이 놓친 예
   4) 압축(CRF 35)에서 점수가 가장 크게 떨어진 영상
-각 사례: 정답·예측 타임라인 그림 + 문제 구간의 프레임 4장. 원인 해석과 수정·재검증은 사람이 reports/failures.md에 쓴다.
+각 사례: 정답·예측 타임라인 그림 + 문제 구간의 프레임 4장. 원인 해석과 수정·재검증은 사람이 reports/1_baseline_failures.md에 쓴다.
 
     uv run python -m ml.failure_cases --model B3p_seed0
 """
@@ -27,7 +27,7 @@ from ml.preprocess import sample_frames
 from ml.run_experiments import load_ckpt, video_records
 from ml.train import predict_logits
 
-OUT = REPO / "reports" / "failures"
+OUT = REPO / "reports" / "results" / "failures"
 
 
 def plot_case(rec: dict, rec35: dict | None, thr: float, title: str, path: Path):

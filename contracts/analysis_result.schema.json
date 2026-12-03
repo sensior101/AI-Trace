@@ -21,7 +21,21 @@
                 "properties": {"start_s": {"type": "number"}, "end_s": {"type": "number"}},
                 "additionalProperties": false}
     },
-    "warnings": {"type": "array", "items": {"type": "string"}}
+    "warnings": {"type": "array", "items": {"type": "string"}},
+    "edit_traces": {
+      "description": "편집 흔적(원본 fps 복제 프레임). 모델 점수와 별개. 계산 실패 시 null, 없는 필드는 이전 버전 결과",
+      "type": ["object", "null"],
+      "properties": {
+        "native_fps": {"type": "number"},
+        "ranges": {"type": "array", "items": {"type": "object", "required": ["start_s", "end_s", "dups_per_s", "outside_per_s"],
+          "properties": {"start_s": {"type": "number"}, "end_s": {"type": "number"},
+                         "dups_per_s": {"type": "number"}, "outside_per_s": {"type": "number"}},
+          "additionalProperties": false}},
+        "whole_video_converted": {"type": "boolean"},
+        "whole_dups_per_s": {"type": ["number", "null"]}
+      },
+      "additionalProperties": false
+    }
   },
   "additionalProperties": false,
   "$defs": {

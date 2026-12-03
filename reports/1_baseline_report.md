@@ -1,6 +1,6 @@
 # AI-TRACE 테스트 결과 보고서
 
-> `uv run python -m ml.test_report`가 생성. 모든 숫자는 스크립트가 만든 결과 파일(`reports/*.json`)에서 가져왔다. 평가 2026-12-02 17:41, GPU NVIDIA GeForce RTX 5060 Ti.
+> `uv run python -m ml.test_report`가 생성. 모든 숫자는 스크립트가 만든 결과 파일(`reports/results/*.json`)에서 가져왔다. 평가 2026-12-02 17:41, GPU NVIDIA GeForce RTX 5060 Ti.
 
 ## 요약
 
@@ -19,8 +19,8 @@
 | 실제 영상 | Kinetics-400 val (원본 fps 유지) |
 | AI 영상 | GenVideo 검증 세트 10개 생성기 (Crafter, Gen2, HotShot, Lavie, ModelScope, MoonValley, MorphStudio, Show_1, Sora, WildScrape) |
 | 정규화 | 실제·AI 동일: 8fps, 16:9 → 가운데 2/3 크롭(워터마크 제거), 320×180, H.264 CRF 18 |
-| 원본 수 (실제/AI) | train 126/122, val 27/29, test 27/29 — 원본 단위로 split을 먼저 나눔 |
-| 테스트 혼합 영상 | 150개 (일반 82, 같은 장르 C4 22, 실제+실제 C1 15, AI+AI C2 15, 무편집 C3 16), 평균 35.5초 |
+| 원본 수 (실제/AI) | train 714/465, val 129/97, test 186/208 — 원본 단위로 split을 먼저 나눔 |
+| 테스트 혼합 영상 | 150개 (일반 247, 같은 장르 C4 67, 실제+실제 C1 45, AI+AI C2 45, 무편집 C3 46), 평균 36.1초 |
 | 평가 단위 | 1초 구간 5379개. 정답 = 구간 안 AI 프레임 비율 ≥ 0.5 |
 | 임계값 | 각 모델의 **검증 세트** 최적값(테스트로 고르지 않음). 화면 기준 80점 결과도 별도 |
 | 반복 | seed 0·1·2, 표는 평균 ± 표준편차 |
@@ -70,7 +70,7 @@
 
 ## 3. 압축 강건성 (정확도 / F1, 검증 최적 임계값)
 
-![](figures/e3_crf_f1.png)
+![](results/figures/e3_crf_f1.png)
 
 | 모델 | CRF 18 | CRF 23 | CRF 28 | CRF 35 | 정확도 하락(18→35) |
 |---|---|---|---|---|---|
@@ -84,7 +84,7 @@ CRF가 클수록 압축이 강하다. 학습 중 압축 버전을 섞은 B3′·
 
 ## 4. 근거의 충실성 (E5, B3p seed 0, 점수 ≥ 60인 구간 2577개)
 
-![](figures/e5_faithfulness.png)
+![](results/figures/e5_faithfulness.png)
 
 | 제거 대상 | 상위 기여 제거 시 점수 하락 | 무작위 제거 시 점수 하락 |
 |---|---|---|
@@ -157,7 +157,7 @@ CLIP ViT-B/16 attention의 Q·V에 LoRA(rank 8, α 16)를 붙이고 (학습 파�
 
 ## 8. 실패 사례와 한계
 
-자세한 분석(증상 → 재현 → 가설 → 수정 → 재검증)은 [`failures.md`](failures.md).
+자세한 분석(증상 → 재현 → 가설 → 수정 → 재검증)은 [`1_baseline_failures.md`](1_baseline_failures.md).
 
 1. 동물이 나오는 실제 영상을 AI로 오탐 — 장르 불균형(내용 지름길). 움직임 가설은 재검증으로 기각.
 2. 사람이 운동하는 AI 영상을 놓침 — 같은 지름길의 반대 방향.
@@ -165,19 +165,19 @@ CLIP ViT-B/16 attention의 Q·V에 LoRA(rank 8, α 16)를 붙이고 (학습 파�
 4. 검증 세트만 보고 '과적합'으로 잘못 판단(정규화 강화판이 테스트에서 오히려 낮음).
 
 **한계**
-- 원본이 적다(테스트 AI 원본 29개, 실제 27개). 구간 5379개는 같은 원본을 재사용하므로 서로 독립이 아니고, 표준편차(seed 간)는 실제 불확실성보다 작다. 생성기·장르별 수치는 원본 2~3개에서 나온 값이다.
+- 원본이 적다(테스트 AI 원본 208개, 실제 186개). 구간 5379개는 같은 원본을 재사용하므로 서로 독립이 아니고, 표준편차(seed 간)는 실제 불확실성보다 작다. 생성기·장르별 수치는 원본 2~3개에서 나온 값이다.
 - 실제 영상(Kinetics, 사람 행동 위주)과 AI 영상(프롬프트 장면)의 내용 분포가 다르다. 정규화·크롭·편집 리듬은 맞췄지만 내용 차이는 남아 있다.
 - 점수는 이 데이터 분포 안에서만 의미가 있다. 실제 업로드 영상(다른 생성기·편집 방식)에서의 성능은 검증하지 않았다.
 
 ## 9. 재현
 
 ```powershell
-uv run python -m ml.run_experiments     # E1·E3·E5·지름길 → reports/RESULTS.md
-uv run python -m ml.detailed_report     # 정확도·혼동행렬·시간 → reports/DETAILED.md
-uv run python -m ml.e4_holdout --generators Sora Gen2 ModelScope MoonValley   # → reports/E4.md
-uv run python -m ml.failure_cases       # 실패 사례 그림 → reports/failures/
+uv run python -m ml.run_experiments     # E1·E3·E5·지름길 → reports/results/RESULTS.md
+uv run python -m ml.detailed_report     # 정확도·혼동행렬·시간 → reports/results/DETAILED.md
+uv run python -m ml.e4_holdout --generators Sora Gen2 ModelScope MoonValley   # → reports/results/E4.md
+uv run python -m ml.failure_cases       # 실패 사례 그림 → reports/results/failures/
 uv run python -m ml.lora --model B2 --seed 0   # E2 LoRA (B3도 같은 방식)
 uv run python -m ml.test_report         # 이 문서
 ```
 
-원자료: [`RESULTS.md`](RESULTS.md) · [`DETAILED.md`](DETAILED.md) · [`E4.md`](E4.md) · [`failures.md`](failures.md) · [`results.json`](results.json) · [`detailed.json`](detailed.json)
+원자료: [`RESULTS.md`](results/RESULTS.md) · [`DETAILED.md`](results/DETAILED.md) · [`E4.md`](results/E4.md) · [`1_baseline_failures.md`](1_baseline_failures.md) · [`results.json`](results/results.json) · [`detailed.json`](results/detailed.json)

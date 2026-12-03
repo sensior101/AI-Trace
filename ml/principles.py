@@ -3,8 +3,8 @@
 후보마다 실제/AI 분포를 비교해 구분력(AUROC)·생성기별 일관성·화질 변화에 대한 강건성을 본다.
 값은 1초 창 단위로 재고, 영상 단위로는 중앙값을 쓴다.
 
-사용: python -m ml.principles measure   → reports/principles_raw.csv
-      python -m ml.principles analyze   → reports/principles_table.md
+사용: python -m ml.principles measure   → reports/results/principles_raw.csv
+      python -m ml.principles analyze   → reports/results/principles_table.md
 """
 from __future__ import annotations
 
@@ -21,8 +21,8 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT.parent / "ai-trace-data"
 RAW = DATA / "raw"
-OUT_CSV = ROOT / "reports" / "principles_raw.csv"
-OUT_MD = ROOT / "reports" / "principles_table.md"
+OUT_CSV = ROOT / "reports" / "results" / "principles_raw.csv"
+OUT_MD = ROOT / "reports" / "results" / "principles_table.md"
 
 GROUPS = {  # 그룹 이름 → (라벨, glob)
     "real_kinetics": (0, RAW / "kinetics" / "clips", "*.mp4"),

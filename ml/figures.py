@@ -1,6 +1,6 @@
-"""발표용 그림 (T19) → reports/figures/slides/*.png (1600×900 비율, 200dpi)
+"""발표용 그림 (T19) → reports/results/figures/slides/*.png (1600×900 비율, 200dpi)
 
-입력은 스크립트가 만든 결과 파일만 쓴다(reports/*.json, 특징 캐시, 체크포인트). GPU 없이 돈다.
+입력은 스크립트가 만든 결과 파일만 쓴다(reports/results/*.json, 특징 캐시, 체크포인트). GPU 없이 돈다.
 
     uv run python -m ml.figures
 """
@@ -17,7 +17,7 @@ from matplotlib.patches import FancyBboxPatch  # noqa: E402
 
 from data.common import REPO  # noqa: E402
 
-OUT = REPO / "reports" / "figures" / "slides"
+OUT = REPO / "reports" / "results" / "figures" / "slides"
 plt.rcParams.update({"font.family": ["Malgun Gothic", "DejaVu Sans"], "axes.unicode_minus": False, "font.size": 12,
                      "axes.spines.top": False, "axes.spines.right": False})
 C = {"B0": "#9aa1ab", "B1": "#2f6fda", "B3p": "#d9413f", "B1r": "#7fb0f0", "B3r": "#f0a19f",
@@ -26,7 +26,7 @@ NAME = {"B0": "B0 프레임", "B1": "B1 시간", "B3p": "B3′ 시간+압축증�
 
 
 def load(n):
-    return json.loads((REPO / "reports" / n).read_text(encoding="utf-8"))
+    return json.loads((REPO / "reports" / "results" / n).read_text(encoding="utf-8"))
 
 
 def save(fig, name):

@@ -75,6 +75,23 @@ def discover() -> list[dict]:
             items.append({"source_id": f"ai_Wan21_{safe_id(p.stem)}", "label": 1, "generator_id": "Wan2.1",
                           "origin": "직접 생성(Wan 2.1 T2V 1.3B, 2025)", "license": "생성물(모델 Apache-2.0)",
                           "raw": p, "keep_raw": True})
+    # 3차: 최신 생성기(AIGVDBench 2024~25)와 고화질 실제(OpenVid-HD, GenBuster) — data/modern_fetch.py
+    mb = RAW / "modern_bench"
+    if mb.exists():
+        for d in sorted(x for x in mb.iterdir() if x.is_dir()):
+            for p in sorted(d.iterdir()):
+                if p.suffix.lower() not in (".mp4", ".mov", ".webm"):
+                    continue
+                if d.name == "openvid_hd":
+                    it = {"source_id": f"real_ovhd_{safe_id(p.stem)}", "label": 0, "generator_id": None,
+                          "origin": "OpenVid-HD (AIGVDBench Real)", "license": "CC-BY-4.0 (AIGVDBench)"}
+                elif d.name == "genbuster_real":
+                    it = {"source_id": f"real_gbr_{safe_id(p.stem)}", "label": 0, "generator_id": None,
+                          "origin": "GenBuster-200K real", "license": "MIT (GenBuster-200K)"}
+                else:
+                    it = {"source_id": f"ai_mb_{d.name}_{safe_id(p.stem)}", "label": 1, "generator_id": d.name,
+                          "origin": "AIGVDBench (2024~25 생성기)", "license": "CC-BY-4.0 (AIGVDBench)"}
+                items.append(it | {"raw": p, "keep_raw": True})
     kin = RAW / "kinetics" / "clips"
     if kin.exists():
         for p in sorted(kin.glob("*.mp4")):

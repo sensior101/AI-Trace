@@ -19,7 +19,7 @@ from ml.dataset import load_split
 from ml.run_experiments import load_ckpt, video_records
 from ml.train import CONFIGS, predict_logits, train_one
 
-OUT = REPO / "reports" / "e4_holdout.json"
+OUT = REPO / "reports" / "results" / "e4_holdout.json"
 
 
 def gen_segments(recs, src, gen, thr):
@@ -79,12 +79,12 @@ def main():
                   f"(구간 {h['n_segments']}), 실제 오탐 {res['runs'][g]['heldout_real_fpr']:.3f}", flush=True)
     OUT.write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
     write_md()
-    print(f"[E4] → {OUT}, reports/E4.md")
+    print(f"[E4] → {OUT}, reports/results/E4.md")
 
 
 
 def write_md():
-    """reports/e4_holdout.json → reports/E4.md (재학습 없이 표만 다시 만든다: python -m ml.e4_holdout --report-only)."""
+    """reports/e4_holdout.json → reports/results/E4.md (재학습 없이 표만 다시 만든다: python -m ml.e4_holdout --report-only)."""
     res = json.loads(OUT.read_text(encoding="utf-8"))
     L = ["# E4 · 미학습 생성기 일반화", "", f"`uv run python -m ml.e4_holdout`가 {res['created']}에 생성. 손으로 고치지 않는다.", "",
          "생성기 G가 들어간 train 영상을 모두 빼고 B3′(seed 0)를 다시 학습한 뒤, 테스트에서 G가 주로 덮는 AI 구간의 검출률을 "
@@ -96,7 +96,7 @@ def write_md():
     L += ["", "한계: 검증 세트에는 빼낸 생성기가 남아 있어 early stopping·임계값 선택에 그 생성기가 간접적으로 쓰였다. "
           "생성기당 테스트 원본은 2~3개뿐이다. 미학습 생성기를 잘 잡는 것이 생성 흔적 일반화 때문인지, "
           "AI 영상 전반의 내용·화풍(실패 사례 1·2의 내용 지름길) 때문인지는 이 실험으로 구분할 수 없다.", ""]
-    (REPO / "reports" / "E4.md").write_text("\n".join(L), encoding="utf-8")
+    (REPO / "reports" / "results" / "E4.md").write_text("\n".join(L), encoding="utf-8")
 
 
 if __name__ == "__main__":

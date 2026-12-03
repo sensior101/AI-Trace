@@ -78,7 +78,7 @@ def compare():
     summary = {m: {g: {k: float(np.mean([e[k] for e in es])) for k in ("accuracy", "segment_f1", "segment_auroc",
                                                                         "real_fpr", "ai_recall", "temporal_iou")}
                    for g, es in gs.items()} for m, gs in out.items()}
-    (REPO / "reports" / "round2_compare.json").write_text(json.dumps(summary, ensure_ascii=False, indent=1), encoding="utf-8")
+    (REPO / "reports" / "results" / "round2_compare.json").write_text(json.dumps(summary, ensure_ascii=False, indent=1), encoding="utf-8")
     for m, gs in summary.items():
         for g, v in gs.items():
             print(f"[round2] {m} | {g} | 정확도 {v['accuracy']:.3f} F1 {v['segment_f1']:.3f} AUROC {v['segment_auroc']:.3f} "

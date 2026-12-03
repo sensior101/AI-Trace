@@ -4,7 +4,7 @@
     uv run python -m ml.train --model B3p --seeds 0 1 2      # 압축 증강
     uv run python -m ml.train --model B0 --seeds 0 1 2
 
-결과: AITRACE_DATA/checkpoints/{model}_seed{s}.pt, reports/train/{model}_seed{s}.json
+결과: AITRACE_DATA/checkpoints/{model}_seed{s}.pt, reports/results/train/{model}_seed{s}.json
 (테스트 세트 평가는 ml.run_experiments가 한다. 여기서는 test를 보지 않는다.)
 """
 from __future__ import annotations
@@ -24,7 +24,7 @@ from ml.metrics import auroc, binary_labels, ece, f1_score
 from ml.models import build
 
 CKPT_DIR = DATA / "checkpoints"
-REPORT_DIR = REPO / "reports" / "train"
+REPORT_DIR = REPO / "reports" / "results" / "train"
 CRFS = (18, 23, 28, 35)
 CONFIGS = {
     "B0": {"lr": 1e-3, "wd": 1e-4, "epochs": 30, "patience": 5, "batch": 512, "crfs": [18]},
@@ -35,6 +35,9 @@ CONFIGS = {
     "B3r": {"lr": 3e-4, "wd": 0.05, "epochs": 40, "patience": 8, "batch": 256, "crfs": list(CRFS), "frame_drop": 0.25},
     # 2차: 새 원본(DAVIS·휴대폰 실제, Wan 2.1 AI) 추가 + 화질 저하 버전(가상 CRF 123)까지 섞어 학습
     "B4": {"lr": 3e-4, "wd": 0.01, "epochs": 40, "patience": 6, "batch": 256, "crfs": list(CRFS) + [123]},
+    # 3차: 최신 생성기(AIGVDBench)·고화질 실제(OpenVid-HD)·일반 화질 실제(GenBuster)로 만든 v3 혼합 영상만 쓴다
+    "B5": {"lr": 3e-4, "wd": 0.01, "epochs": 40, "patience": 6, "batch": 256, "crfs": list(CRFS) + [123],
+           "prefix": "v3_"},
 }
 
 
@@ -185,6 +188,9 @@ def main():
     cfg = CONFIGS[args.model]
     t0 = time.time()
     ids = None
+    if cfg.get("prefix"):
+        from data.common import MANIFEST, read_jsonl
+        ids = {r["video_id"] for r in read_jsonl(MANIFEST) if r["video_id"].startswith(cfg["prefix"])}
     train_sets = [load_split("train", c, ids) for c in cfg["crfs"]]
     if args.limit:
         keep = {v["video_id"] for v in train_sets[0].videos[:args.limit]}
@@ -193,7 +199,7 @@ def main():
     common = set.intersection(*[set(s.video_slices) for s in train_sets])
     if any(set(s.video_slices) != common for s in train_sets):
         train_sets = [load_split("train", c, common) for c in cfg["crfs"]]
-    val = load_split("val", 18)
+    val = load_split("val", 18, ids)
     print(f"[{args.model}] train 영상 {len(train_sets[0].videos)} (창 {len(train_sets[0].target)}) × CRF {cfg['crfs']}, "
           f"val 영상 {len(val.videos)} (누락 train {len(train_sets[0].missing)}, val {len(val.missing)}), "
           f"로드 {time.time() - t0:.0f}s", flush=True)

@@ -5,10 +5,19 @@
 
 - 프레임 특징: CLIP ViT-B/16 (사영 전 CLS 768차원)
 - 시간 모델: 2초 문맥 창(4fps × 8프레임) → Transformer 2층 → 중앙 1초 구간 점수
-- 압축 증강(B3′): 학습 중 H.264 CRF 18/23/28/35 버전을 무작위로 사용
-- 근거: 프레임 마스킹(창에서 프레임 하나를 빼고 재계산) + 7×7 패치 가림 히트맵
-- **테스트 결과 보고서: [`reports/TEST_REPORT.md`](reports/TEST_REPORT.md)** (정확도·압축·근거·지름길·미학습 생성기·시간·실패 사례)
-- 원자료: [`reports/RESULTS.md`](reports/RESULTS.md) · [`reports/DETAILED.md`](reports/DETAILED.md), 데이터: [`data/SOURCES.md`](data/SOURCES.md) · [`data/STATS.md`](data/STATS.md) · [`data/SHORTCUT_CHECK.md`](data/SHORTCUT_CHECK.md)
+- 웹 데모 모델 **B5**: 최신 생성기 16종(AIGVDBench)과 화질을 맞춘 실제 영상(OpenVid-HD 고화질 + GenBuster 일반 화질)으로 학습.
+  실제 영상 화질이 정답 단서가 되지 않게 해서, 최신 시험 세트의 실제 영상 오탐을 1차 모델 33.6%에서 0.7%로 줄였다.
+- 근거 3종
+  1. 프레임 마스킹: 창에서 프레임 하나를 빼고 다시 계산해 점수에 기여한 프레임을 찾는다.
+  2. 패치 가림 히트맵(7×7): 그 프레임에서 가렸을 때 점수가 가장 많이 떨어지는 영역.
+  3. 편집 흔적: 원본 fps에서 반복되는 프레임으로 다른 프레임레이트 영상을 이어 붙인 구간을 찾는다(`ml/edit_traces.py`).
+
+### 보고서
+
+- **[`reports/README.md`](reports/README.md)**: 모든 실험 문서와 결과 파일 안내
+- [`reports/1_baseline_report.md`](reports/1_baseline_report.md): 1차 실험 종합 (정확도·압축·근거·지름길·미학습 생성기·속도)
+- [`reports/2_principles_modern.md`](reports/2_principles_modern.md): 실전 오탐 원인 분석, AI 흔적 원칙 검증, 최신 데이터 재학습(B5), 편집 흔적
+- 데이터: [`data/SOURCES.md`](data/SOURCES.md) · [`data/STATS.md`](data/STATS.md) · [`data/SHORTCUT_CHECK.md`](data/SHORTCUT_CHECK.md)
 
 > 의심 점수는 진위를 증명하지 않습니다. 이 모델이 학습한 생성기·영상 분포 밖에서는 점수의 의미가 약합니다.
 
@@ -50,14 +59,16 @@ uv run python -m ml.cache_features --workers 12         # 1,000개 × CRF 4종, 
 uv run python -m ml.train --model B0  --seeds 0 1 2
 uv run python -m ml.train --model B1  --seeds 0 1 2
 uv run python -m ml.train --model B3p --seeds 0 1 2
-uv run python -m ml.run_experiments                     # → reports/RESULTS.md, reports/results.json, reports/figures/
-uv run python -m ml.detailed_report                      # 정확도·혼동행렬·시간 → reports/DETAILED.md
+uv run python -m ml.run_experiments                     # → reports/results/RESULTS.md, results.json, figures/
+uv run python -m ml.detailed_report                      # 정확도·혼동행렬·시간 → reports/results/DETAILED.md
 uv run python -m ml.e4_holdout --generators Sora Gen2 ModelScope MoonValley
 uv run python -m ml.failure_cases
-uv run python -m ml.test_report                          # 종합 보고서 → reports/TEST_REPORT.md
+uv run python -m ml.test_report                          # 1차 종합 보고서 → reports/1_baseline_report.md
 ```
 
-체크포인트: `AITRACE_DATA/checkpoints/{B0,B1,B3p}_seed{0,1,2}.pt` (각 수 MB).
+최신 데이터 재학습(B5)과 원칙 검증은 [`reports/2_principles_modern.md`](reports/2_principles_modern.md)의 "재현" 절에 명령이 있다.
+
+체크포인트: `AITRACE_DATA/checkpoints/{B0,B1,B3p,B4,B5}_seed{0,1,2}.pt` (각 수 MB).
 
 ## 웹 데모
 
@@ -68,7 +79,7 @@ powershell -File scripts/start_web.ps1 -Real            # 백엔드 :8000 (실�
 ```
 
 녹화 전 점검: `uv run python -m backend.demo_check` (업로드→결과·근거 계약→이미지·Range→삭제까지 확인).
-`-Real`을 빼면 스텁 예측기(가짜 점수)로 화면만 확인할 수 있다. 사용할 체크포인트는 `$env:AITRACE_MODEL="B3p_seed0"`.
+`-Real`을 빼면 스텁 예측기(가짜 점수)로 화면만 확인할 수 있다. 사용할 체크포인트는 `$env:AITRACE_MODEL="B5_seed0"` (지정하지 않으면 B5를 쓴다).
 
 ## 구조
 
@@ -78,6 +89,6 @@ data/                   수집·정규화·혼합 레시피·렌더·검사
 ml/                     전처리·특징·창·모델·학습·추론·근거·실험
 backend/                FastAPI (/api/v1), 단일 워커 큐, SQLite
 frontend/               Vite + React + TypeScript
-reports/                실험 결과(스크립트가 생성)
+reports/                실험 문서, reports/results/ 는 스크립트가 만든 결과 파일
 docs/                   기획서, 영역별 사양
 ```

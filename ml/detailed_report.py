@@ -1,4 +1,4 @@
-"""세부 테스트 결과 보고서 → reports/DETAILED.md, reports/detailed.json
+"""세부 테스트 결과 보고서 → reports/results/DETAILED.md, reports/results/detailed.json
 
 모델(B0·B1·B3′·B1r·B3r) × seed(0·1·2) × 테스트 CRF(18·23·28·35)마다:
   구간 정확도(accuracy)·정밀도·재현율·F1·AUROC·영상별 tIoU·경계 MAE·ECE, 혼동행렬(TP/FP/FN/TN)
@@ -6,7 +6,7 @@
 시간:
   - 학습 시간: 같은 설정으로 다시 학습해 잰다(체크포인트는 저장하지 않음 — 기존 결과 그대로). 에폭 수, 에폭당 시간 포함
   - 테스트 추론 시간: 테스트 150개 영상(특징 캐시 기준) 전체를 점수 매기는 시간
-  - 끝까지(영상 → 결과) 추론 시간: reports/inference_perf.json(웹 데모와 같은 predict())
+  - 끝까지(영상 → 결과) 추론 시간: reports/results/inference_perf.json(웹 데모와 같은 predict())
 
     uv run python -m ml.detailed_report            # 학습 시간 재측정 포함 (약 10분)
     uv run python -m ml.detailed_report --no-retrain
@@ -27,7 +27,7 @@ from ml.metrics import binary_labels, evaluate
 from ml.run_experiments import MODELS, NAMES, TEST_CRFS, load_ckpt, video_records
 from ml.train import CONFIGS, predict_logits, train_one
 
-OUT = REPO / "reports"
+OUT = REPO / "reports" / "results"
 
 
 def confusion(recs, thr):
@@ -82,7 +82,7 @@ def main():
                         run[mode] = evaluate(recs, th) | confusion(recs, th)
                     D["runs"][f"{m}|{seed}|{c}"] = run
                     D["infer_time"].setdefault(m, []).append(dt)
-                hist = json.loads((REPO / "reports" / "train" / f"{m}_seed{seed}.json").read_text(encoding="utf-8"))["history"]
+                hist = json.loads((REPO / "reports" / "results" / "train" / f"{m}_seed{seed}.json").read_text(encoding="utf-8"))["history"]
                 D["train_time"].setdefault(m, {})[str(seed)] = {"epochs_run": len(hist),
                                                                  "best_epoch": int(np.argmax([h["val_f1"] for h in hist])) + 1}
             print(f"[detail] {m} 평가 완료", flush=True)
@@ -106,11 +106,11 @@ def main():
                                                          "params": sum(p.numel() for p in r["model"].parameters())})
                     print(f"[detail] {m} seed {seed} 학습 {dt:.1f}s ({e}에폭)", flush=True)
 
-    perf = json.loads((REPO / "reports" / "inference_perf.json").read_text(encoding="utf-8"))
+    perf = json.loads((REPO / "reports" / "results" / "inference_perf.json").read_text(encoding="utf-8"))
     D["end_to_end"] = perf
     (OUT / "detailed.json").write_text(json.dumps(D, ensure_ascii=False, indent=1), encoding="utf-8")
     write_md(D)
-    print("[detail] → reports/DETAILED.md")
+    print("[detail] → reports/results/DETAILED.md")
 
 
 def write_md(D):

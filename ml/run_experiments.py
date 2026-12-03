@@ -27,7 +27,7 @@ from ml.models import build
 from ml.train import predict_logits
 
 CKPT_DIR = DATA / "checkpoints"
-OUT = REPO / "reports"
+OUT = REPO / "reports" / "results"
 FIG = OUT / "figures"
 MODELS = ["B0", "B1", "B3p", "B1r", "B3r", "B4"]  # 체크포인트가 없는 모델은 건너뛴다
 TEST_CRFS = [18, 23, 28, 35]
@@ -357,7 +357,7 @@ def main():
     (OUT / "results.json").write_text(json.dumps(R, ensure_ascii=False, indent=1, default=float), encoding="utf-8")
     write_report(R)
     figures(R)
-    print(f"[exp] 끝 → reports/RESULTS.md ({time.time() - t0:.0f}s)", flush=True)
+    print(f"[exp] 끝 → reports/results/RESULTS.md ({time.time() - t0:.0f}s)", flush=True)
 
 
 if __name__ == "__main__":

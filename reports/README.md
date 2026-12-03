@@ -1,0 +1,36 @@
+# 실험 보고서
+
+## 문서 (순서대로 읽기)
+
+| 문서 | 내용 |
+|---|---|
+| [1_baseline_report.md](1_baseline_report.md) | 1차 실험 종합: B0·B1·B3′ 정확도, 압축 강건성, 근거 충실성, 지름길 검사, 미학습 생성기, 속도 |
+| [1_baseline_failures.md](1_baseline_failures.md) | 1차 실패 사례 4건 (증상 → 재현 → 원인 → 수정 → 재검증) |
+| [2_principles_modern.md](2_principles_modern.md) | 2·3차 실험: 실전 오탐 원인, AI 흔적 원칙 검증, 최신 데이터 재학습(B4·B5), 편집 흔적 근거 |
+
+## 핵심 결과
+
+| 모델 | 학습 데이터 | 1차 테스트 정확도 | 최신 시험 AUROC | 최신 시험 실제 오탐 (80점) |
+|---|---|---|---|---|
+| B3′ | 옛 생성기 10종 + Kinetics | 94.4% | 0.736 | 33.6% |
+| B4 | B3′ + Wan 2.1 + DAVIS·휴대폰 | 93.3% | 0.803 | 12.1% |
+| **B5 (웹 데모)** | 최신 생성기 16종 + 화질 정렬 실제 | – | **0.873** | **0.7%** |
+
+1차 테스트는 옛 생성기 데이터, 최신 시험은 AIGVDBench 16종(AI 163개)과 OpenVid-HD·GenBuster 실제(140개)로 했다. B5는 옛 생성기 데이터로 학습하지 않아 1차 테스트로 평가하지 않았다.
+
+## 결과 파일 (`results/`)
+
+모두 스크립트가 직접 쓴 파일이다. 손으로 고치지 않는다.
+
+| 파일 | 만드는 스크립트 |
+|---|---|
+| `RESULTS.md`, `results.json`, `figures/` | `ml/run_experiments.py` |
+| `DETAILED.md`, `detailed.json`, `inference_perf.json` | `ml/detailed_report.py` |
+| `E4.md`, `e4_holdout.json` | `ml/e4_holdout.py` |
+| `e2_*.json` | `ml/lora.py` |
+| `failures/` | `ml/failure_cases.py` |
+| `figures/slides/` | `ml/figures.py` (발표용 그림) |
+| `train/` | `ml/train.py` (모델·seed별 학습 기록) |
+| `round2_compare.json` | `ml/round2.py` (B3′ vs B4) |
+| `principles_table.md`, `principles2_table.md`, `principles3_table.md` | `ml/principles.py`, `ml/principles2.py` |
+| `modern_compare.json` | `ml/compare_modern.py` (최신 시험 세트 비교) |

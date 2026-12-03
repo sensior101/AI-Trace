@@ -9,7 +9,7 @@
 
     uv run python -m ml.lora --model B2 --seed 0
     uv run python -m ml.lora --model B3 --seed 0
-결과: AITRACE_DATA/checkpoints/{모델}_seed{s}.pt (LoRA 가중치 + 헤드), reports/train/{모델}_seed{s}.json, reports/e2_{모델}_seed{s}.json
+결과: AITRACE_DATA/checkpoints/{모델}_seed{s}.pt (LoRA 가중치 + 헤드), reports/results/train/{모델}_seed{s}.json, reports/results/e2_{모델}_seed{s}.json
 """
 from __future__ import annotations
 
@@ -224,10 +224,10 @@ def main():
             out["test"][str(c)] = res
             print(f"[lora] test CRF {c}: 정확도 {res['val_thr']['accuracy']:.4f} F1 {res['val_thr']['segment_f1']:.4f} "
                   f"AUROC {res['val_thr']['segment_auroc']:.4f}", flush=True)
-    (REPO / "reports" / "train").mkdir(parents=True, exist_ok=True)
-    (REPO / "reports" / "train" / f"{tag}.json").write_text(json.dumps(hist, ensure_ascii=False, indent=1), encoding="utf-8")
-    (REPO / "reports" / f"e2_{tag}.json").write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
-    print(f"[lora] 끝 → reports/e2_{tag}.json", flush=True)
+    (REPO / "reports" / "results" / "train").mkdir(parents=True, exist_ok=True)
+    (REPO / "reports" / "results" / "train" / f"{tag}.json").write_text(json.dumps(hist, ensure_ascii=False, indent=1), encoding="utf-8")
+    (REPO / "reports" / "results" / f"e2_{tag}.json").write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
+    print(f"[lora] 끝 → reports/results/e2_{tag}.json", flush=True)
 
 
 if __name__ == "__main__":

@@ -1,6 +1,6 @@
-"""모든 결과 파일을 모아 테스트 결과 보고서 하나로 만든다 → reports/TEST_REPORT.md
+"""모든 결과 파일을 모아 테스트 결과 보고서 하나로 만든다 → reports/1_baseline_report.md
 
-입력(모두 스크립트가 생성한 파일): reports/detailed.json, results.json, e4_holdout.json, inference_perf.json,
+입력(모두 스크립트가 생성한 파일): reports/results/detailed.json, results.json, e4_holdout.json, inference_perf.json,
 failures/motion_check.json, failures/modelscope_check.json, AITRACE_DATA/sources.jsonl·manifest.jsonl
 숫자를 손으로 옮기지 않는다. 결과가 바뀌면 이 스크립트만 다시 돌린다.
 
@@ -16,7 +16,7 @@ import numpy as np
 
 from data.common import MANIFEST, REPO, SOURCES_JSONL, read_jsonl
 
-R = REPO / "reports"
+R = REPO / "reports" / "results"
 MODELS = ["B0", "B1", "B3p", "B1r", "B3r"]
 NAME = {"B0": "B0 프레임 선형", "B1": "B1 시간 모델", "B3p": "**B3′ 시간 모델 + 압축 증강** (배포)",
         "B1r": "B1r 시간 모델(정규화 강화)", "B3r": "B3r 정규화 강화 + 압축 증강"}
@@ -54,7 +54,7 @@ def main():
     src, man = read_jsonl(SOURCES_JSONL), read_jsonl(MANIFEST)
 
     L = ["# AI-TRACE 테스트 결과 보고서", "",
-         f"> `uv run python -m ml.test_report`가 생성. 모든 숫자는 스크립트가 만든 결과 파일(`reports/*.json`)에서 가져왔다. "
+         f"> `uv run python -m ml.test_report`가 생성. 모든 숫자는 스크립트가 만든 결과 파일(`reports/results/*.json`)에서 가져왔다. "
          f"평가 {D['created']}, GPU {D['gpu']}.", "",
          "## 요약", ""]
     b3 = lambda k, mode="val_thr", c=18: ms(D, "B3p", c, mode, k)  # noqa: E731
@@ -120,7 +120,7 @@ def main():
     L.append("")
 
     # ── 3. 압축
-    L += ["## 3. 압축 강건성 (정확도 / F1, 검증 최적 임계값)", "", "![](figures/e3_crf_f1.png)", "",
+    L += ["## 3. 압축 강건성 (정확도 / F1, 검증 최적 임계값)", "", "![](results/figures/e3_crf_f1.png)", "",
           "| 모델 | " + " | ".join(f"CRF {c}" for c in CRFS) + " | 정확도 하락(18→35) |", "|---|" + "---|" * (len(CRFS) + 1)]
     for m in MODELS:
         cells = [f"{ms(D, m, c, 'val_thr', 'accuracy')[0] * 100:.1f}% / {ms(D, m, c, 'val_thr', 'segment_f1')[0]:.3f}" for c in CRFS]
@@ -130,7 +130,7 @@ def main():
 
     # ── 4. E5
     e = X["e5"]
-    L += [f"## 4. 근거의 충실성 (E5, {X['e5_model']}, 점수 ≥ 60인 구간 {e['n_segments']}개)", "", "![](figures/e5_faithfulness.png)", "",
+    L += [f"## 4. 근거의 충실성 (E5, {X['e5_model']}, 점수 ≥ 60인 구간 {e['n_segments']}개)", "", "![](results/figures/e5_faithfulness.png)", "",
           "| 제거 대상 | 상위 기여 제거 시 점수 하락 | 무작위 제거 시 점수 하락 |", "|---|---|---|"]
     for k, lab in (("frames_top1", "프레임 1개"), ("frames_top2", "프레임 2개"), ("patches_top5", f"패치 5칸 (표본 {e['patches_top5']['n']}구간)")):
         L.append(f"| {lab} | {e[k]['top_drop']['mean']:.2f} ± {e[k]['top_drop']['std']:.2f} | "
@@ -208,7 +208,7 @@ def main():
 
     # ── 8. 실패·한계
     L += ["## 8. 실패 사례와 한계", "",
-          "자세한 분석(증상 → 재현 → 가설 → 수정 → 재검증)은 [`failures.md`](failures.md).", "",
+          "자세한 분석(증상 → 재현 → 가설 → 수정 → 재검증)은 [`1_baseline_failures.md`](1_baseline_failures.md).", "",
           "1. 동물이 나오는 실제 영상을 AI로 오탐 — 장르 불균형(내용 지름길). 움직임 가설은 재검증으로 기각.",
           "2. 사람이 운동하는 AI 영상을 놓침 — 같은 지름길의 반대 방향.",
           "3. 강한 압축에서 성능 하락 → 압축 증강(B3′)으로 완화, 재검증 완료.",
@@ -219,16 +219,16 @@ def main():
           "- 실제 영상(Kinetics, 사람 행동 위주)과 AI 영상(프롬프트 장면)의 내용 분포가 다르다. 정규화·크롭·편집 리듬은 맞췄지만 내용 차이는 남아 있다.",
           "- 점수는 이 데이터 분포 안에서만 의미가 있다. 실제 업로드 영상(다른 생성기·편집 방식)에서의 성능은 검증하지 않았다.", "",
           "## 9. 재현", "", "```powershell",
-          "uv run python -m ml.run_experiments     # E1·E3·E5·지름길 → reports/RESULTS.md",
-          "uv run python -m ml.detailed_report     # 정확도·혼동행렬·시간 → reports/DETAILED.md",
-          "uv run python -m ml.e4_holdout --generators Sora Gen2 ModelScope MoonValley   # → reports/E4.md",
-          "uv run python -m ml.failure_cases       # 실패 사례 그림 → reports/failures/",
+          "uv run python -m ml.run_experiments     # E1·E3·E5·지름길 → reports/results/RESULTS.md",
+          "uv run python -m ml.detailed_report     # 정확도·혼동행렬·시간 → reports/results/DETAILED.md",
+          "uv run python -m ml.e4_holdout --generators Sora Gen2 ModelScope MoonValley   # → reports/results/E4.md",
+          "uv run python -m ml.failure_cases       # 실패 사례 그림 → reports/results/failures/",
           "uv run python -m ml.lora --model B2 --seed 0   # E2 LoRA (B3도 같은 방식)",
           "uv run python -m ml.test_report         # 이 문서", "```", "",
-          "원자료: [`RESULTS.md`](RESULTS.md) · [`DETAILED.md`](DETAILED.md) · [`E4.md`](E4.md) · [`failures.md`](failures.md) · "
-          "[`results.json`](results.json) · [`detailed.json`](detailed.json)", ""]
-    (R / "TEST_REPORT.md").write_text("\n".join(L), encoding="utf-8")
-    print("→ reports/TEST_REPORT.md")
+          "원자료: [`RESULTS.md`](results/RESULTS.md) · [`DETAILED.md`](results/DETAILED.md) · [`E4.md`](results/E4.md) · [`1_baseline_failures.md`](1_baseline_failures.md) · "
+          "[`results.json`](results/results.json) · [`detailed.json`](results/detailed.json)", ""]
+    (REPO / "reports" / "1_baseline_report.md").write_text("\n".join(L), encoding="utf-8")
+    print("→ reports/1_baseline_report.md")
 
 
 if __name__ == "__main__":

@@ -1,15 +1,15 @@
 # 실패 사례 분석 (T12)
 
 배포 모델 B3′ seed 0, 테스트 CRF 18, 검증 최적 임계값 0.46 기준. 후보는 `uv run python -m ml.failure_cases`가 골랐고
-(`reports/failures/*.png`, `cases.json`), 재검증 수치는 `reports/failures/motion_check.json`, `modelscope_check.json`에 있다.
+(`reports/results/failures/*.png`, `cases.json`), 재검증 수치는 `reports/results/failures/motion_check.json`, `modelscope_check.json`에 있다.
 형식: 증상 → 재현 조건 → 원인 가설 → 수정 → 재검증.
 
 ---
 
 ## 1. 동물이 나오는 실제 영상을 AI로 오탐 — 내용(장르) 지름길
 
-![](failures/worst_mix.png)
-![](failures/worst_mix_frames.png)
+![](results/failures/worst_mix.png)
+![](results/failures/worst_mix_frames.png)
 
 - **증상:** 일반 혼합 중 tIoU가 가장 낮은 `test_c4_00901`(0.44). 6~9초의 실제 구간(페인트볼 경기장, Kinetics)에 점수 47~57로 오탐.
   같은 원본이 C1(실제+실제) 오탐 최다 영상 `test_c1_00929`의 19~22초 오탐에도 나온다.
@@ -23,7 +23,7 @@
 
 ## 2. 사람이 운동하는 AI 영상을 놓침 — 같은 지름길의 반대 방향
 
-![](failures/missed_ModelScope_frames.png)
+![](results/failures/missed_ModelScope_frames.png)
 
 - **증상:** 생성기별 검출률에서 ModelScope가 가장 낮다(328/429 = 0.76). 다른 생성기는 0.97~1.00.
 - **재현 조건:** 거의 전부 한 원본 `ai_ModelScope_modelscope_461`(야구 연습 장면)에서 나온다. 이 원본의 구간 검출률 **0.24**(133구간), 다른 두 ModelScope 원본은 **1.00**.
@@ -34,7 +34,7 @@
 
 ## 3. 압축된 영상에서 시간 모델의 성능 하락 → 압축 증강으로 완화 (수정·재검증 완료)
 
-![](figures/e3_crf_f1.png)
+![](results/figures/e3_crf_f1.png)
 
 - **증상:** B1(시간 모델)의 Segment F1이 CRF 18에서 0.950, CRF 35에서 0.894로 **0.055 하락**.
 - **원인 가설:** 학습 데이터가 CRF 18 한 가지라 강한 압축의 블록 열화를 본 적이 없다.

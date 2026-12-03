@@ -47,3 +47,23 @@
 - 클래스당 180개, 총 360개. AI는 생성기 10종에서 고르게(WildScrape만 17개 중 일부). 원본 단위 층화 split:
   train 실제 126 / AI 122, val 27 / 29, test 27 / 29.
 - CLIP zero-shot 장르 분포: 실제는 people 95·object 45·animal 33, AI는 people 56·animal 52·object 41·city 19. **실제에는 landscape·city가 거의 없다** → C4(같은 장르끼리 혼합) 대조군과 장르별 성능으로 점검한다.
+
+## 2차 추가 (12/03): Wan 2.1 직접 생성 · DAVIS · 휴대폰
+
+- AI: Wan 2.1 T2V 1.3B로 직접 생성한 80개 (`data/gen_wan.py`, 모델 Apache-2.0). 실제: DAVIS 2017 480p, 직접 촬영한 휴대폰 영상(학습 전용, 저장소에 넣지 않음).
+- 추가 방법: `data/extend_sources.py`, `data/extend_manifest.py` (혼합 영상 id는 `v2_`로 시작). 이 데이터로 학습한 모델이 B4다.
+
+## 3차 (12/03): 최신 생성기와 화질을 맞춘 실제 영상
+
+옛 생성기(GenVideo, 2023~24년 초)는 거의 정지 화면이라 "변화가 적으면 AI" 같은 지름길을 만든다. 저화질 실제 영상(Kinetics)만 쓰면 "깨끗하면 AI" 지름길이 생긴다. 그래서 B5는 아래 데이터만으로 학습했다(`data/modern_fetch.py`로 HTTP Range를 써서 필요한 영상만 추출).
+
+| 출처 | 내용 | 개수 | 라이선스 |
+|---|---|---|---|
+| [AIGVDBench](https://huggingface.co/datasets/AIGVDBench/AIGVDBench) ClosedSource | Kling, Gen-3, Luma, Sora, Jimeng, Vidu, Wan API(각 40), Pika(25) | 305 | CC-BY-4.0 |
+| AIGVDBench OpenSource | HunyuanVideo 30, LTX T2V 25·I2V 20, CogVideoX 1.5 30, EasyAnimate T2V 25·I2V 20, Pyramid-Flow 25, Wan 2.1 30 | 205 | CC-BY-4.0 |
+| AIGVDBench Real | OpenVid-HD 고화질 실제 | 450 | CC-BY-4.0 |
+| [GenBuster-200K-mini](https://huggingface.co/datasets/l8cv/GenBuster-200K-mini) train/real | 일반 화질 실제 | 250 | MIT |
+
+- 실제 영상에 고화질(OpenVid-HD)과 일반 화질(GenBuster)을 섞어, 화질이 정답 단서가 되지 않게 했다(Real Data Lies, ICML 2026의 품질 정렬).
+- 정규화는 1차와 같은 명령(`data/normalize.py`). 1,210개 모두 통과했다.
+- split(`data/modern_sources.py`): 원칙 3차 측정에 쓴 영상 중 실제 전부와 AI 생성기당 10개를 test로 고정했다. 나머지는 train 85%, val 15%. 원본 수는 train 실제 504 / AI 343, val 84 / 68, test 141 / 179. 혼합 영상 1,200개(id `v3_`)를 만들었다.

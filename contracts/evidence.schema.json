@@ -6,7 +6,7 @@
   "properties": {
     "segment_id": {"type": "string", "pattern": "^s[0-9]+$"},
     "evidence_status": {"enum": ["ready", "unavailable"]},
-    "method": {"enum": ["frame_mask", "frame_mask+patch_occlusion"]},
+    "method": {"enum": ["frame_mask", "frame_mask+patch_occlusion", "edit_trace"]},
     "frames": {
       "type": "array",
       "items": {
@@ -22,6 +22,13 @@
       }
     },
     "summary": {"type": "string"},
+    "details": {
+      "description": "근거 항목별 설명(점수 해석·기여 프레임·히트맵 영역·주변 구간·편집 흔적). 없으면 이전 버전 결과",
+      "type": "array",
+      "items": {"type": "object", "required": ["title", "text"],
+                "properties": {"title": {"type": "string"}, "text": {"type": "string"}},
+                "additionalProperties": false}
+    },
     "limitations": {"type": "array", "items": {"type": "string"}}
   },
   "allOf": [

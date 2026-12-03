@@ -1,6 +1,6 @@
 """웹 데모용 추론. 계약: contracts/README.md 2절의 predict().
 
-사용 모델: 환경변수 AITRACE_MODEL(예: "B5_seed0"). 없으면 B5 → B4 → B3p → B1 → B0 순서로 있는 체크포인트를 쓴다.
+사용 모델: 환경변수 AITRACE_MODEL(예: "B5c_seed0"). 없으면 B5c → B5 → B4 → B3p → B1 → B0 순서로 있는 체크포인트를 쓴다.
 """
 from __future__ import annotations
 
@@ -37,7 +37,7 @@ def _level(score):
 @lru_cache(maxsize=1)
 def load_model(name: str | None = None):
     name = name or os.environ.get("AITRACE_MODEL")
-    cands = [name] if name else ["B5_seed0", "B4_seed0", "B3p_seed0", "B1_seed0", "B0_seed0"]
+    cands = [name] if name else ["B5c_seed0", "B5_seed0", "B4_seed0", "B3p_seed0", "B1_seed0", "B0_seed0"]
     for c in cands:
         p = CKPT_DIR / f"{c}.pt"
         if p.exists():
@@ -201,6 +201,9 @@ def _trace_for(traces: dict | None, seg: dict) -> dict | None:
 
 
 MODEL_NOTE = {
+    "B5c": ("B5c 모델은 최신 생성기 16종(Kling, Sora, Luma, Gen-3, Jimeng, Vidu, Pika, HunyuanVideo 등) 영상과 "
+            "고화질·일반 화질 실제 영상을 구분하도록 학습했습니다. 학습에 쓰지 않은 최신 시험 영상에서 "
+            "실제 영상을 80점 이상으로 잘못 본 비율은 0.7%, AUROC는 0.874입니다."),
     "B5": ("B5 모델은 최신 생성기 16종(Kling, Sora, Luma, Gen-3, Jimeng, Vidu, Pika, HunyuanVideo 등) 영상과 "
            "고화질·일반 화질 실제 영상을 구분하도록 학습했습니다. 학습에 쓰지 않은 최신 시험 영상에서 "
            "실제 영상을 80점 이상으로 잘못 본 비율은 0.7%, AUROC는 0.873입니다."),

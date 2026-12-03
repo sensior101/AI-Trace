@@ -22,7 +22,7 @@ REPO = Path(__file__).resolve().parents[1]
 OUT = REPO / "reports" / "results"
 SCORES = OUT / "modern_scores.csv"
 CAKE = OUT / "cake_scores.csv"
-MODELS = ["B3p_seed0", "B4_seed0", "B5_seed0", "B5_seed1", "B5_seed2"]
+MODELS = ["B3p_seed0", "B4_seed0", "B5_seed0", "B5_seed1", "B5_seed2", "B5c_seed0", "B5c_seed1", "B5c_seed2"]
 
 
 def test_videos():
@@ -81,9 +81,12 @@ def cmd_summary():
     d = pd.read_csv(SCORES)
     d["B5"] = d[["B5_seed0", "B5_seed1", "B5_seed2"]].mean(axis=1)
     cols = {"B3p": "B3p_seed0", "B4": "B4_seed0", "B5 (seed 3개 평균)": "B5"}
+    if "B5c_seed0" in d:
+        d["B5c"] = d[["B5c_seed0", "B5c_seed1", "B5c_seed2"]].mean(axis=1)
+        cols["B5c (시험 사례 장면 제외, seed 3개 평균)"] = "B5c"
     if CAKE.exists():
-        c = pd.read_csv(CAKE)[["video", "cake_mean"]]
-        d = d.merge(c, on="video", how="left")
+        c = pd.read_csv(CAKE)[["group", "video", "cake_mean"]]
+        d = d.merge(c, on=["group", "video"], how="left")  # 생성기마다 파일 이름이 겹친다
         cols["CakeLens v5"] = "cake_mean"
     out = {"n_ai": int((d.label == 1).sum()), "n_real": int((d.label == 0).sum()), "models": {}, "by_group": {}}
     for name, c in cols.items():

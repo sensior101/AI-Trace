@@ -38,6 +38,9 @@ CONFIGS = {
     # 3차: 최신 생성기(AIGVDBench)·고화질 실제(OpenVid-HD)·일반 화질 실제(GenBuster)로 만든 v3 혼합 영상만 쓴다
     "B5": {"lr": 3e-4, "wd": 0.01, "epochs": 40, "patience": 6, "batch": 256, "crfs": list(CRFS) + [123],
            "prefix": "v3_"},
+    # B5에서 실전 시험 사례와 같은 장면의 원본(강아지 휴대폰 영상 2개)이 들어간 혼합 영상을 뺀 판 (학습 누수 확인)
+    "B5c": {"lr": 3e-4, "wd": 0.01, "epochs": 40, "patience": 6, "batch": 256, "crfs": list(CRFS) + [123],
+            "prefix": "v3_", "exclude_sources": ["real_phone_KakaoTalk_20261203_053355387", "real_phone_v_71c6f53d"]},
 }
 
 
@@ -190,7 +193,9 @@ def main():
     ids = None
     if cfg.get("prefix"):
         from data.common import MANIFEST, read_jsonl
-        ids = {r["video_id"] for r in read_jsonl(MANIFEST) if r["video_id"].startswith(cfg["prefix"])}
+        bad = set(cfg.get("exclude_sources", []))
+        ids = {r["video_id"] for r in read_jsonl(MANIFEST) if r["video_id"].startswith(cfg["prefix"])
+               and not any(p["id"] in bad for p in r["sources"])}
     train_sets = [load_split("train", c, ids) for c in cfg["crfs"]]
     if args.limit:
         keep = {v["video_id"] for v in train_sets[0].videos[:args.limit]}

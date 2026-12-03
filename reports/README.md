@@ -6,7 +6,7 @@
 |---|---|
 | [1_baseline_report.md](1_baseline_report.md) | 1차 실험 종합: B0·B1·B3′ 정확도, 압축 강건성, 근거 충실성, 지름길 검사, 미학습 생성기, 속도 |
 | [1_baseline_failures.md](1_baseline_failures.md) | 1차 실패 사례 4건 (증상 → 재현 → 원인 → 수정 → 재검증) |
-| [2_principles_modern.md](2_principles_modern.md) | 2·3차 실험: 실전 오탐 원인, AI 흔적 원칙 검증, 최신 데이터 재학습(B4·B5), 편집 흔적 근거 |
+| [2_principles_modern.md](2_principles_modern.md) | 2·3차 실험: 실전 오탐 원인, AI 흔적 원칙 검증, 최신 데이터 재학습(B4·B5·B5c), 외부 탐지기 CakeLens 비교, 편집 흔적 근거 |
 
 ## 핵심 결과
 
@@ -14,9 +14,11 @@
 |---|---|---|---|---|
 | B3′ | 옛 생성기 10종 + Kinetics | 94.4% | 0.736 | 33.6% |
 | B4 | B3′ + Wan 2.1 + DAVIS·휴대폰 | 93.3% | 0.803 | 12.1% |
-| **B5 (웹 데모)** | 최신 생성기 16종 + 화질 정렬 실제 | – | **0.873** | **0.7%** |
+| B5 | 최신 생성기 16종 + 화질 정렬 실제 | – | 0.873 | 0.7% |
+| **B5c (웹 데모)** | B5에서 시험 사례와 같은 장면 제외 | – | **0.874** | **0.7%** |
+| CakeLens v5 (외부) | 공개 가중치 | – | 0.657 | 16.4% |
 
-1차 테스트는 옛 생성기 데이터, 최신 시험은 AIGVDBench 16종(AI 163개)과 OpenVid-HD·GenBuster 실제(140개)로 했다. B5는 옛 생성기 데이터로 학습하지 않아 1차 테스트로 평가하지 않았다.
+1차 테스트는 옛 생성기 데이터, 최신 시험은 AIGVDBench 16종(AI 163개)과 OpenVid-HD·GenBuster 실제(140개)로 했다. B5·B5c는 옛 생성기 데이터로 학습하지 않아 1차 테스트로 평가하지 않았다.
 
 ## 결과 파일 (`results/`)
 
@@ -33,4 +35,4 @@
 | `train/` | `ml/train.py` (모델·seed별 학습 기록) |
 | `round2_compare.json` | `ml/round2.py` (B3′ vs B4) |
 | `principles_table.md`, `principles2_table.md`, `principles3_table.md` | `ml/principles.py`, `ml/principles2.py` |
-| `modern_compare.json` | `ml/compare_modern.py` (최신 시험 세트 비교) |
+| `modern_compare.json` | `ml/compare_modern.py` (최신 시험 세트 비교, CakeLens는 `tools/cakelens_eval.py`) |

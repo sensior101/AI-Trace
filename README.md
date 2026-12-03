@@ -5,7 +5,7 @@
 
 - 프레임 특징: CLIP ViT-B/16 (사영 전 CLS 768차원)
 - 시간 모델: 2초 문맥 창(4fps × 8프레임) → Transformer 2층 → 중앙 1초 구간 점수
-- 웹 데모 모델 **B5**: 최신 생성기 16종(AIGVDBench)과 화질을 맞춘 실제 영상(OpenVid-HD 고화질 + GenBuster 일반 화질)으로 학습.
+- 웹 데모 모델 **B5c**: 최신 생성기 16종(AIGVDBench)과 화질을 맞춘 실제 영상(OpenVid-HD 고화질 + GenBuster 일반 화질)으로 학습.
   실제 영상 화질이 정답 단서가 되지 않게 해서, 최신 시험 세트의 실제 영상 오탐을 1차 모델 33.6%에서 0.7%로 줄였다.
 - 근거 3종
   1. 프레임 마스킹: 창에서 프레임 하나를 빼고 다시 계산해 점수에 기여한 프레임을 찾는다.
@@ -16,7 +16,7 @@
 
 - **[`reports/README.md`](reports/README.md)**: 모든 실험 문서와 결과 파일 안내
 - [`reports/1_baseline_report.md`](reports/1_baseline_report.md): 1차 실험 종합 (정확도·압축·근거·지름길·미학습 생성기·속도)
-- [`reports/2_principles_modern.md`](reports/2_principles_modern.md): 실전 오탐 원인 분석, AI 흔적 원칙 검증, 최신 데이터 재학습(B5), 편집 흔적
+- [`reports/2_principles_modern.md`](reports/2_principles_modern.md): 실전 오탐 원인 분석, AI 흔적 원칙 검증, 최신 데이터 재학습(B5·B5c), 외부 탐지기 비교, 편집 흔적
 - 데이터: [`data/SOURCES.md`](data/SOURCES.md) · [`data/STATS.md`](data/STATS.md) · [`data/SHORTCUT_CHECK.md`](data/SHORTCUT_CHECK.md)
 
 > 의심 점수는 진위를 증명하지 않습니다. 이 모델이 학습한 생성기·영상 분포 밖에서는 점수의 의미가 약합니다.
@@ -68,7 +68,7 @@ uv run python -m ml.test_report                          # 1차 종합 보고서
 
 최신 데이터 재학습(B5)과 원칙 검증은 [`reports/2_principles_modern.md`](reports/2_principles_modern.md)의 "재현" 절에 명령이 있다.
 
-체크포인트: `AITRACE_DATA/checkpoints/{B0,B1,B3p,B4,B5}_seed{0,1,2}.pt` (각 수 MB).
+체크포인트: `AITRACE_DATA/checkpoints/{B0,B1,B3p,B4,B5,B5c}_seed{0,1,2}.pt` (각 수 MB).
 
 ## 웹 데모
 
@@ -79,7 +79,7 @@ powershell -File scripts/start_web.ps1 -Real            # 백엔드 :8000 (실�
 ```
 
 녹화 전 점검: `uv run python -m backend.demo_check` (업로드→결과·근거 계약→이미지·Range→삭제까지 확인).
-`-Real`을 빼면 스텁 예측기(가짜 점수)로 화면만 확인할 수 있다. 사용할 체크포인트는 `$env:AITRACE_MODEL="B5_seed0"` (지정하지 않으면 B5를 쓴다).
+`-Real`을 빼면 스텁 예측기(가짜 점수)로 화면만 확인할 수 있다. 사용할 체크포인트는 `$env:AITRACE_MODEL="B5c_seed0"` (지정하지 않으면 B5c를 쓴다).
 
 ## 구조
 

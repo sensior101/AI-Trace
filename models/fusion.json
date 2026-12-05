@@ -41,5 +41,6 @@
   "dup_ratio",
   "trace_bnd",
   "fps_conv"
- ]
+ ],
+ "aux_scale": 0.3
 }

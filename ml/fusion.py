@@ -11,6 +11,7 @@
      fps_conv     영상 전체가 fps 변환된 영상인가(0/1)
 게이팅: B5c 점수가 GATE(60) 이상이면 B5c 점수를 그대로 쓰고, 미만인 구간만 회귀 점수 100 × sigmoid(w·표준화(x) + b)를 쓴다.
 회귀는 B5c < 60 구간만으로 학습한다(B5c가 놓친 구간 전용, AI 구간 가중치 w=3). 가중치는 models/fusion.json (ml.fusion train_gate).
+측정 항목 7개의 기여에는 aux_scale(0.3)을 곱한다 — B5c가 주 판단, 측정은 보조(실전 웹캠 오탐 때문에 낮춤).
 근거: 항목별 기여 = w_i × 표준화된 x_i (로짓 단위) → 문장으로 바꿔 보여 준다.
 
     uv run python -m ml.fusion train        # 스태킹(전 구간 학습) 비교용 → reports/results/fusion.json
@@ -83,6 +84,7 @@ def score(X: np.ndarray, p: dict) -> tuple[np.ndarray, np.ndarray]:
     """→ (최종 점수 0~100 [n], 항목별 기여(로짓) [n, 8])."""
     z = (X - np.array(p["mean"])) / np.array(p["std"])
     contrib = z * np.array(p["coef"])
+    contrib[:, 1:] *= p.get("aux_scale", 1.0)   # 측정 항목(B5c 외 7개) 비중을 낮춘다 — B5c 주 판단, 측정은 보조
     logit = contrib.sum(1) + p["intercept"]
     return 100.0 / (1.0 + np.exp(-logit)), contrib
 
@@ -171,6 +173,7 @@ def train():
 
 POS_WEIGHT = 3.0   # AI 구간 가중치. 1~12를 비교해 실제 원본 오탐을 B5c 수준(+0.5%p)으로 두면서 검출이 가장 큰 값(sweep 결과)
 SWEEP_W = [1, 2, 3, 5, 8, 12]
+AUX_SCALE = 0.3    # 측정 항목 기여 배율. 1.0/0.5/0.3/0.2/0 비교 — 실전 웹캠 오탐(91점)을 노랑(44점)으로 두는 값(reports/3_final_judgment.md 10절)
 CASES = {"car": "차 영상 (직접 촬영 0~3초 + AI 연장)", "dog": "강아지 영상 (직접 촬영 + AI 연장)"}
 
 
@@ -248,7 +251,8 @@ def train_gate(gate: float = 60.0):
                                     "coef": dict(zip(FEATURES, [round(c, 3) for c in p["coef"]]))}
         print(f"w={w}", json.dumps(res["sweep"][f"w={w:g}"]["60점"], ensure_ascii=False), flush=True)
     final = _fit_gate(X[b < gate], y[b < gate], POS_WEIGHT, gate)
-    res["선택"] = f"w={POS_WEIGHT:g}"
+    final["aux_scale"] = AUX_SCALE
+    res["선택"] = f"w={POS_WEIGHT:g}, aux_scale={AUX_SCALE:g}"
     PARAMS.parent.mkdir(parents=True, exist_ok=True)
     PARAMS.write_text(json.dumps(final, indent=1), encoding="utf-8")
     (REPO / "reports" / "results" / "fusion_gate.json").write_text(json.dumps(res, ensure_ascii=False, indent=1),
